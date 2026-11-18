@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { NavigationTab, Product } from '../types';
-import { getHealthStatus } from '../services/api';
+import React, { useState, useEffect } from 'react';
+import { QueryClient, QueryClientProvider, useQuery, useMutation } from '@tanstack/react-query';
+import { NavigationTab, Product, Truck } from '../types';
+import { getHealthStatus, getTrucks, createProduct } from '../services/api';
 import { Navbar } from '../components/common/Navbar';
 import { Footer } from '../components/common/Footer';
 import { ProductCatalogPanel } from '../features/simulator/ProductCatalogPanel';
 import { Viewport3DContainer } from '../features/simulator/Viewport3DContainer';
 import { LoadingSummaryPanel } from '../features/simulator/LoadingSummaryPanel';
 import { BottomDock } from '../features/simulator/BottomDock';
+import { ProductsView } from '../features/products/ProductsView';
+import { ProductModal } from '../features/products/ProductModal';
+import { TrucksView } from '../features/trucks/TrucksView';
 import { ModulePlaceholderView } from '../features/views/ModuleViews';
 
 const queryClient = new QueryClient({
@@ -19,19 +22,74 @@ const queryClient = new QueryClient({
   },
 });
 
-const MainLayout: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<NavigationTab>('simulator');
-  const [selectedProductId, setSelectedProductId] = useState<string>('prod-1');
+const getInitialTab = (): NavigationTab => {
+  if (typeof window !== 'undefined' && window.location.hash) {
+    const hash = window.location.hash.replace('#', '') as NavigationTab;
+    const validTabs: NavigationTab[] = ['dashboard', 'simulator', 'products', 'trucks', 'history', 'reports', 'settings'];
+    if (validTabs.includes(hash)) return hash;
+  }
+  return 'simulator';
+};
 
-  // TanStack Query to poll backend health check
-  const { data: healthInfo, isSuccess } = useQuery({
+const MainLayout: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<NavigationTab>(getInitialTab);
+  const [selectedProductId, setSelectedProductId] = useState<string>('prod-1');
+  const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
+  const [activeTruck, setActiveTruck] = useState<Truck | null>(null);
+
+  // Sync hash changes
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.replace('#', '') as NavigationTab;
+      const validTabs: NavigationTab[] = ['dashboard', 'simulator', 'products', 'trucks', 'history', 'reports', 'settings'];
+      if (validTabs.includes(hash)) {
+        setActiveTab(hash);
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const handleTabChange = (tab: NavigationTab) => {
+    setActiveTab(tab);
+    window.location.hash = tab;
+  };
+
+  // Poll backend health check
+  const { data: healthInfo, isSuccess: isBackendConnected } = useQuery({
     queryKey: ['backend-health'],
     queryFn: getHealthStatus,
     refetchInterval: 10000,
   });
 
+  // Fetch trucks list
+  const { data: trucks = [] } = useQuery({
+    queryKey: ['trucks'],
+    queryFn: () => getTrucks(),
+  });
+
+  // Set default active truck once fetched
+  useEffect(() => {
+    if (!activeTruck && trucks.length > 0) {
+      setActiveTruck(trucks[0]);
+    }
+  }, [trucks, activeTruck]);
+
+  // Mutation to add product from simulator modal
+  const addProductMutation = useMutation({
+    mutationFn: (data: Partial<Product>) => createProduct(data),
+    onSuccess: (newProduct) => {
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      setSelectedProductId(newProduct.id);
+    },
+  });
+
   const handleSelectProduct = (product: Product) => {
     setSelectedProductId(product.id);
+  };
+
+  const handleSelectActiveTruck = (truck: Truck) => {
+    setActiveTruck(truck);
   };
 
   const handleSaveSession = () => {
@@ -45,7 +103,7 @@ const MainLayout: React.FC = () => {
   return (
     <div className="h-screen w-screen flex flex-col bg-imj-bg text-imj-text overflow-hidden">
       {/* 1. Top Navigation Bar */}
-      <Navbar activeTab={activeTab} onTabChange={setActiveTab} />
+      <Navbar activeTab={activeTab} onTabChange={handleTabChange} />
 
       {/* 2. Main Workspace Body */}
       {activeTab === 'simulator' ? (
@@ -56,10 +114,11 @@ const MainLayout: React.FC = () => {
             <ProductCatalogPanel
               selectedProductId={selectedProductId}
               onSelectProduct={handleSelectProduct}
+              onOpenAddProductModal={() => setIsAddProductModalOpen(true)}
             />
 
-            {/* Center: Dominant 3D Truck Viewport */}
-            <Viewport3DContainer />
+            {/* Center: Dominant 3D Truck Viewport dynamically scaled to active truck */}
+            <Viewport3DContainer activeTruck={activeTruck} />
 
             {/* Right: Live Loading Summary */}
             <LoadingSummaryPanel />
@@ -67,22 +126,42 @@ const MainLayout: React.FC = () => {
 
           {/* Bottom Dock: Truck Info, Validation Status, Mode Toggle, Save/Report Actions */}
           <BottomDock
+            activeTruck={activeTruck}
+            trucks={trucks}
+            onSelectTruck={handleSelectActiveTruck}
             onSaveSession={handleSaveSession}
             onGenerateReport={handleGenerateReport}
           />
         </div>
+      ) : activeTab === 'products' ? (
+        <ProductsView />
+      ) : activeTab === 'trucks' ? (
+        <TrucksView
+          activeTruckId={activeTruck?.id || ''}
+          onSelectActiveTruck={handleSelectActiveTruck}
+          onNavigateToSimulator={() => handleTabChange('simulator')}
+        />
       ) : (
         <ModulePlaceholderView 
           tab={activeTab} 
-          onNavigateToSimulator={() => setActiveTab('simulator')} 
+          onNavigateToSimulator={() => handleTabChange('simulator')} 
         />
       )}
 
       {/* 3. Status Footer */}
       <Footer
         healthInfo={healthInfo}
-        isBackendConnected={isSuccess}
+        isBackendConnected={isBackendConnected}
         sessionId="LS-20261117-001"
+      />
+
+      {/* Quick Add Product Modal from Simulator */}
+      <ProductModal
+        isOpen={isAddProductModalOpen}
+        onClose={() => setIsAddProductModalOpen(false)}
+        onSave={async (data) => {
+          await addProductMutation.mutateAsync(data);
+        }}
       />
     </div>
   );
@@ -97,4 +176,3 @@ export const App: React.FC = () => {
 };
 
 export default App;
-

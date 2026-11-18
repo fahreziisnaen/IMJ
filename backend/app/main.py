@@ -3,8 +3,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.core.database import engine, Base
+from app.core.database import engine, Base, SessionLocal
 from app.api.v1.api import api_router
+from app.services.product_service import seed_default_products
+from app.services.truck_service import seed_default_trucks
 # Import models to ensure they are registered with Base.metadata
 import app.models
 
@@ -17,7 +19,17 @@ async def lifespan(app: FastAPI):
     # Startup: ensure tables exist in configured database
     logger.info("Initializing database schema...")
     Base.metadata.create_all(bind=engine)
-    logger.info("Database schema initialized.")
+    
+    # Seed initial demonstration data
+    db = SessionLocal()
+    try:
+        seed_default_products(db)
+        seed_default_trucks(db)
+        logger.info("Default seed data initialized.")
+    except Exception as exc:
+        logger.error(f"Failed to seed demo data: {exc}")
+    finally:
+        db.close()
     yield
     # Shutdown
     logger.info("Shutting down IMJ backend...")
