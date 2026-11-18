@@ -4,7 +4,7 @@ from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 
-from app.models.entities import LoadingSession, LoadingItem, Truck, Product, utc_now
+from app.models.entities import LoadingSession, LoadingItem, Truck, Product, LoadingAuditLog, utc_now
 from app.schemas.loading_session import (
     LoadingSessionCreate,
     LoadingSessionUpdate,
@@ -102,6 +102,15 @@ def create_session(db: Session, session_in: LoadingSessionCreate) -> LoadingSess
             )
             db.add(db_item)
 
+    audit = LoadingAuditLog(
+        session_id=session.id,
+        action="SESSION_CREATED",
+        entity_type="loading_session",
+        entity_id=session.id,
+        details={"session_number": session.session_number, "mode": session.mode, "items_count": len(session_in.items or [])},
+    )
+    db.add(audit)
+
     db.commit()
     db.refresh(session)
     return session
@@ -144,6 +153,15 @@ def replace_session_items(db: Session, session_id: str, items_in: List[LoadingIt
             validation=it.validation or {},
         )
         db.add(db_item)
+
+    audit = LoadingAuditLog(
+        session_id=session.id,
+        action="ITEMS_REPLACED",
+        entity_type="loading_session",
+        entity_id=session.id,
+        details={"items_count": len(items_in)},
+    )
+    db.add(audit)
 
     session.updated_at = utc_now()
     db.commit()
@@ -242,6 +260,16 @@ def complete_session(db: Session, session_id: str) -> LoadingSession:
     session.status = "completed"
     session.completed_at = utc_now()
     session.updated_at = utc_now()
+
+    audit = LoadingAuditLog(
+        session_id=session.id,
+        action="SESSION_COMPLETED",
+        entity_type="loading_session",
+        entity_id=session.id,
+        details={"status": "completed", "total_mass_kg": report.metrics.total_cargo_mass_kg, "pieces": report.metrics.total_pieces},
+    )
+    db.add(audit)
+
     db.commit()
     db.refresh(session)
     return session

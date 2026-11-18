@@ -204,3 +204,16 @@ export async function solveOptimization(payload: any): Promise<any> {
   }
   return response.json();
 }
+
+export async function getLoadingSessions(statusFilter?: string): Promise<any[]> {
+  const query = statusFilter && statusFilter !== 'all' ? `?status=${statusFilter}` : '';
+  const response = await fetch(`${API_BASE_URL}/loading-sessions${query}`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch loading sessions: ${response.status}`);
+  }
+  return response.json();
+}
+
+export function getLoadingSessionReportUrl(sessionId: string, format: 'pdf' | 'xlsx' | 'csv' = 'pdf'): string {
+  return `${API_BASE_URL}/loading-sessions/${sessionId}/report?format=${format}`;
+}

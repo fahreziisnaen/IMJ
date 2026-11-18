@@ -13,6 +13,8 @@ import { ProductModal } from '../features/products/ProductModal';
 import { ProfileInspectorModal } from '../features/simulator/ProfileInspectorModal';
 import { OptimizationModal } from '../features/simulator/OptimizationModal';
 import { TrucksView } from '../features/trucks/TrucksView';
+import { LoadingHistoryView } from '../features/history/LoadingHistoryView';
+import { ReportsView } from '../features/reports/ReportsView';
 import { ModulePlaceholderView } from '../features/views/ModuleViews';
 import { usePlacementStore } from '../stores/placementStore';
 
@@ -42,6 +44,7 @@ const MainLayout: React.FC = () => {
   const [activeTruck, setActiveTruck] = useState<Truck | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [activeSessionNumber, setActiveSessionNumber] = useState<string>('LS-DRAFT-001');
+  const [reportSessionId, setReportSessionId] = useState<string | null>(null);
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const [isOptimizationModalOpen, setIsOptimizationModalOpen] = useState(() => {
     return typeof window !== 'undefined' && window.location.search.includes('openOptimize=true');
@@ -185,7 +188,41 @@ const MainLayout: React.FC = () => {
   };
 
   const handleGenerateReport = () => {
-    alert(`Laporan Muatan Truk:\nSesi: ${activeSessionNumber}\nTruk: ${activeTruck?.name}\nTotal Batang: ${placedItems.length}\nPeriksa panel Loading Summary untuk rincian CoG, utilisasi volume dan kapasitas muatan.`);
+    if (activeSessionId) {
+      setReportSessionId(activeSessionId);
+    }
+    handleTabChange('reports');
+  };
+
+  const handleOpenSessionInSimulator = (session: any) => {
+    if (session.truck_snapshot) {
+      setActiveTruck(session.truck_snapshot);
+    }
+    if (Array.isArray(session.items)) {
+      const items = session.items.map((it: any) => ({
+        id: it.id || `item-${Math.random().toString(36).substr(2, 9)}`,
+        session_id: session.id,
+        product_id: it.product_id,
+        product_snapshot: it.product_snapshot,
+        quantity: it.quantity || 1,
+        position_x_mm: it.position_x_mm,
+        position_y_mm: it.position_y_mm,
+        position_z_mm: it.position_z_mm,
+        rotation_code: it.rotation_code || 'R0',
+        layer_index: it.layer_index || 0,
+        placement_group: it.placement_group,
+        validation: it.validation || { is_valid: true, collision: false, out_of_bounds: false },
+      }));
+      usePlacementStore.setState({
+        placedItems: items,
+        undoStack: [],
+        redoStack: [],
+        previewItems: null,
+      });
+    }
+    setActiveSessionId(session.id);
+    setActiveSessionNumber(session.session_number);
+    handleTabChange('simulator');
   };
 
   return (
@@ -232,6 +269,19 @@ const MainLayout: React.FC = () => {
         <TrucksView
           activeTruckId={activeTruck?.id || ''}
           onSelectActiveTruck={handleSelectActiveTruck}
+          onNavigateToSimulator={() => handleTabChange('simulator')}
+        />
+      ) : activeTab === 'history' ? (
+        <LoadingHistoryView
+          onOpenSessionInSimulator={handleOpenSessionInSimulator}
+          onNavigateToReports={(sessionId) => {
+            if (sessionId) setReportSessionId(sessionId);
+            handleTabChange('reports');
+          }}
+        />
+      ) : activeTab === 'reports' ? (
+        <ReportsView
+          initialSessionId={reportSessionId || activeSessionId}
           onNavigateToSimulator={() => handleTabChange('simulator')}
         />
       ) : (

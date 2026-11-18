@@ -74,3 +74,16 @@ class LoadingSessionResponse(BaseModel):
 
 class LoadingSessionDetailResponse(LoadingSessionResponse):
     validation_report: Optional[FullValidationReport] = None
+
+
+class AuditLogResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    session_id: Optional[str] = None
+    user_id: Optional[str] = None
+    action: str
+    entity_type: str
+    entity_id: str
+    details: Dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime

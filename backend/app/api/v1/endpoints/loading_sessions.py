@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -11,8 +11,10 @@ from app.schemas.loading_session import (
     LoadingItemResponse,
     BatchItemsReplaceRequest,
     FullValidationReport,
+    AuditLogResponse,
 )
-from app.services import session_service
+from app.models.entities import LoadingAuditLog
+from app.services import session_service, report_service
 from app.services.calculation_service import calculate_session_metrics
 
 router = APIRouter()
@@ -160,3 +162,72 @@ def complete_session(
 ):
     session = session_service.complete_session(db, session_id)
     return serialize_session(session, include_report=True)
+
+
+@router.get("/{session_id}/report", summary="Download Loading Session Report (PDF, XLSX, CSV)")
+def get_session_report(
+    session_id: str,
+    format: str = Query("pdf", description="Format: pdf, xlsx, or csv"),
+    db: Session = Depends(get_db),
+):
+    session = session_service.get_session(db, session_id)
+    if not session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Loading session with ID '{session_id}' not found."
+        )
+
+    fmt = format.lower().strip()
+    session_number = session.session_number
+
+    if fmt == "pdf":
+        pdf_bytes = report_service.generate_pdf_manifest(session)
+        headers = {
+            "Content-Disposition": f"attachment; filename=IMJ_Manifest_{session_number}.pdf",
+            "Content-Type": "application/pdf",
+        }
+        return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
+
+    elif fmt in ["xlsx", "excel"]:
+        xlsx_bytes = report_service.generate_xlsx_loadsheet(session)
+        headers = {
+            "Content-Disposition": f"attachment; filename=IMJ_LoadSheet_{session_number}.xlsx",
+            "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }
+        return Response(
+            content=xlsx_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers=headers,
+        )
+
+    elif fmt == "csv":
+        csv_str = report_service.generate_csv_loadsheet(session)
+        headers = {
+            "Content-Disposition": f"attachment; filename=IMJ_LoadSheet_{session_number}.csv",
+            "Content-Type": "text/csv; charset=utf-8",
+        }
+        return Response(content=csv_str, media_type="text/csv", headers=headers)
+
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported format '{format}'. Supported formats: pdf, xlsx, csv."
+        )
+
+
+@router.get("/{session_id}/audit-logs", response_model=List[AuditLogResponse], summary="Get Audit Logs for Session")
+def get_session_audit_logs(
+    session_id: str,
+    db: Session = Depends(get_db),
+):
+    session = session_service.get_session(db, session_id)
+    if not session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Loading session with ID '{session_id}' not found."
+        )
+
+    logs = db.query(LoadingAuditLog).filter(
+        LoadingAuditLog.session_id == session_id
+    ).order_by(LoadingAuditLog.created_at.desc()).all()
+    return logs
