@@ -114,3 +114,51 @@ export type NavigationTab =
   | 'reports' 
   | 'settings';
 
+
+
+export interface ValidationCheckResult {
+  check_name: string;
+  status: 'VALID' | 'INVALID' | 'WARNING' | 'NOT_ASSESSED';
+  is_valid: boolean;
+  details: string;
+  metrics: Record<string, any>;
+}
+
+export interface CenterOfGravity {
+  x_mm: number;
+  y_mm: number;
+  z_mm: number;
+  longitudinal_balance_pct: number;
+  lateral_balance_pct: number;
+}
+
+export interface ProductBreakdown {
+  sku: string;
+  name: string;
+  count: number;
+  mass_kg: number;
+  percentage: number;
+  color: string;
+}
+
+export interface SessionMetrics {
+  total_pieces: number;
+  product_types_count: number;
+  total_cargo_mass_kg: number;
+  max_payload_kg: number;
+  remaining_payload_kg: number;
+  payload_utilization_pct: number;
+  occupied_volume_m3: number;
+  truck_envelope_volume_m3: number;
+  volume_utilization_pct: number;
+  layers_count: number;
+  center_of_gravity: CenterOfGravity;
+  product_breakdown: ProductBreakdown[];
+}
+
+export interface FullValidationReport {
+  is_overall_valid: boolean;
+  metrics: SessionMetrics;
+  checks: ValidationCheckResult[];
+  warnings: string[];
+}

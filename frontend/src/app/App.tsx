@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useMutation } from '@tanstack/react-query';
 import { NavigationTab, Product, Truck } from '../types';
-import { getHealthStatus, getTrucks, getProducts, createProduct } from '../services/api';
+import { getHealthStatus, getTrucks, getProducts, createProduct, createLoadingSession, replaceLoadingSessionItems } from '../services/api';
 import { Navbar } from '../components/common/Navbar';
 import { Footer } from '../components/common/Footer';
 import { ProductCatalogPanel } from '../features/simulator/ProductCatalogPanel';
@@ -39,6 +39,9 @@ const MainLayout: React.FC = () => {
   const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
   const [productToInspect, setProductToInspect] = useState<Product | null>(null);
   const [activeTruck, setActiveTruck] = useState<Truck | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [activeSessionNumber, setActiveSessionNumber] = useState<string>('LS-DRAFT-001');
+  const [saveToast, setSaveToast] = useState<string | null>(null);
 
   const { loadInitialDemoItems, placedItems } = usePlacementStore();
 
@@ -110,12 +113,43 @@ const MainLayout: React.FC = () => {
     setActiveTruck(truck);
   };
 
-  const handleSaveSession = () => {
-    alert('Simpan Sesi: Draft sesi loading berhasil dicatat.');
+  const handleSaveSession = async () => {
+    if (!activeTruck) return;
+    try {
+      const itemsPayload = placedItems.map((it) => ({
+        product_id: it.product_id,
+        product_snapshot: it.product_snapshot,
+        quantity: it.quantity,
+        position_x_mm: it.position_x_mm,
+        position_y_mm: it.position_y_mm,
+        position_z_mm: it.position_z_mm,
+        rotation_code: it.rotation_code,
+        layer_index: it.layer_index,
+        placement_group: it.placement_group,
+        validation: it.validation || {},
+      }));
+
+      if (activeSessionId) {
+        const updated = await replaceLoadingSessionItems(activeSessionId, itemsPayload);
+        setSaveToast(`Sesi ${updated.session_number} diperbarui (${updated.metrics?.total_pieces} batang, ${updated.metrics?.total_cargo_mass_kg} kg).`);
+      } else {
+        const created = await createLoadingSession({
+          truck_id: activeTruck.id,
+          mode: 'manual',
+          items: itemsPayload,
+        });
+        setActiveSessionId(created.id);
+        setActiveSessionNumber(created.session_number);
+        setSaveToast(`Sesi baru ${created.session_number} berhasil disimpan ke database (${created.metrics?.total_pieces} batang).`);
+      }
+      setTimeout(() => setSaveToast(null), 4000);
+    } catch (err: any) {
+      alert(`Gagal menyimpan sesi: ${err.message}`);
+    }
   };
 
   const handleGenerateReport = () => {
-    alert('Generate Report: Laporan kalkulasi muatan siap diunduh.');
+    alert(`Laporan Muatan Truk:\nSesi: ${activeSessionNumber}\nTruk: ${activeTruck?.name}\nTotal Batang: ${placedItems.length}\nPeriksa panel Loading Summary untuk rincian CoG, utilisasi volume dan kapasitas muatan.`);
   };
 
   return (
@@ -170,11 +204,19 @@ const MainLayout: React.FC = () => {
         />
       )}
 
+      {/* Save Notification Toast */}
+      {saveToast && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 bg-emerald-950/95 border border-emerald-500/80 text-emerald-200 px-4 py-2 rounded-lg shadow-2xl text-xs font-semibold flex items-center gap-2 animate-bounce">
+          <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>{saveToast}</span>
+        </div>
+      )}
+
       {/* 3. Status Footer */}
       <Footer
         healthInfo={healthInfo}
         isBackendConnected={isBackendConnected}
-        sessionId="LS-20261117-001"
+        sessionId={activeSessionNumber}
       />
 
       {/* Quick Add Product Modal from Simulator */}

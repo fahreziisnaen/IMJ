@@ -326,7 +326,7 @@ export const usePlacementStore = create<PlacementState>((set, get) => ({
         product_id: wf150.id,
         product_snapshot: wf150,
         quantity: 1,
-        position_x_mm: 100,
+        position_x_mm: 0,
         position_y_mm: 150 + i * 150,
         position_z_mm: 0,
         rotation_code: 'R0',
@@ -334,7 +334,7 @@ export const usePlacementStore = create<PlacementState>((set, get) => ({
       });
     }
 
-    // Layer 2: RHS 50 tubes pack (2 rows x 12 cols)
+    // Layer 2: RHS 50 tubes pack (2 rows x 12 cols stacked above WF beams)
     for (let row = 0; row < 2; row++) {
       for (let col = 0; col < 12; col++) {
         items.push({
@@ -345,14 +345,14 @@ export const usePlacementStore = create<PlacementState>((set, get) => ({
           quantity: 1,
           position_x_mm: 200,
           position_y_mm: 200 + col * 60,
-          position_z_mm: 160 + row * 60,
+          position_z_mm: 150 + row * 55,
           rotation_code: 'R0',
           validation: { is_valid: true, collision: false, out_of_bounds: false },
         });
       }
     }
 
-    // Layer 3: Angle 40 pieces if available
+    // Layer 3: Angle 40 pieces stacked above RHS tubes
     if (angle40) {
       for (let col = 0; col < 10; col++) {
         items.push({
@@ -361,9 +361,9 @@ export const usePlacementStore = create<PlacementState>((set, get) => ({
           product_id: angle40.id,
           product_snapshot: angle40,
           quantity: 1,
-          position_x_mm: 6500,
-          position_y_mm: 300 + col * 80,
-          position_z_mm: 0,
+          position_x_mm: 250,
+          position_y_mm: 250 + col * 60,
+          position_z_mm: 260,
           rotation_code: 'R0',
           validation: { is_valid: true, collision: false, out_of_bounds: false },
         });

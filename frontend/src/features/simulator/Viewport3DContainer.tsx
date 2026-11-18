@@ -2,11 +2,12 @@ import React, { useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import * as THREE from 'three';
-import { Camera, Maximize2, Sliders, Eye } from 'lucide-react';
+import { Camera, Maximize2, Sliders, Eye, Target } from 'lucide-react';
 import { Truck, Product } from '../../types';
 import { ProceduralTruckModel } from '../../engine/truck/ProceduralTruckModel';
 import { DimensionAnnotations } from '../../engine/measurement/DimensionAnnotations';
 import { PlacementInteractionLayer } from '../../engine/placement/PlacementInteractionLayer';
+import { CenterOfGravityMarker } from '../../engine/scene/CenterOfGravityMarker';
 import { SimulatorToolbar } from './SimulatorToolbar';
 import { usePlacementStore } from '../../stores/placementStore';
 
@@ -24,6 +25,7 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
   const [showGrid, setShowGrid] = useState(true);
   const [showDimensions, setShowDimensions] = useState(true);
+  const [showCoG, setShowCoG] = useState(true);
   const controlsRef = useRef<any>(null);
   const { activeTool } = usePlacementStore();
 
@@ -121,6 +123,15 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
           <Eye className="w-4 h-4" />
         </button>
         <button
+          onClick={() => setShowCoG(!showCoG)}
+          title="Toggle Center of Gravity (CoG) Marker"
+          className={`p-1.5 rounded transition-colors ${
+            showCoG ? 'text-amber-400 bg-slate-800/70' : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <Target className="w-4 h-4" />
+        </button>
+        <button
           onClick={() => {
             if (!document.fullscreenElement) {
               document.documentElement.requestFullscreen();
@@ -215,6 +226,9 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
 
         {/* 3D Placement Interaction Layer: Placed items & Ghost preview */}
         <PlacementInteractionLayer truck={truck} />
+
+        {/* Center of Gravity (CoG) 3D Balance Point Marker */}
+        <CenterOfGravityMarker truck={truck} visible={showCoG} />
 
         {/* 3D Dimension Leader Lines */}
         <DimensionAnnotations truck={truck} visible={showDimensions} />

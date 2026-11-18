@@ -129,3 +129,64 @@ export async function deleteTruck(id: string): Promise<void> {
     throw new Error(`Failed to delete truck (${response.status})`);
   }
 }
+
+// Loading Sessions API
+export async function createLoadingSession(payload: {
+  truck_id: string;
+  mode?: string;
+  requested_objective?: string;
+  items?: any[];
+}): Promise<any> {
+  const response = await fetch(`${API_BASE_URL}/loading-sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Failed to create loading session (${response.status})`);
+  }
+  return response.json();
+}
+
+export async function getLoadingSession(id: string): Promise<any> {
+  const response = await fetch(`${API_BASE_URL}/loading-sessions/${id}`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch loading session: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function replaceLoadingSessionItems(id: string, items: any[]): Promise<any> {
+  const response = await fetch(`${API_BASE_URL}/loading-sessions/${id}/items`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Failed to update session items (${response.status})`);
+  }
+  return response.json();
+}
+
+export async function validateLoadingSession(id: string): Promise<any> {
+  const response = await fetch(`${API_BASE_URL}/loading-sessions/${id}/validate`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to validate session: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function completeLoadingSession(id: string): Promise<any> {
+  const response = await fetch(`${API_BASE_URL}/loading-sessions/${id}/complete`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Failed to complete session (${response.status})`);
+  }
+  return response.json();
+}

@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { CheckCircle2, Box, Layers, Weight, AlertCircle } from 'lucide-react';
+import { CheckCircle2, Box, Layers, Weight, AlertCircle, Compass } from 'lucide-react';
 import { Truck } from '../../types';
 import { usePlacementStore } from '../../stores/placementStore';
+import { computeItemBounds } from '../../engine/collision/collisionEngine';
 
 interface LoadingSummaryPanelProps {
   truck?: Truck | null;
@@ -11,22 +12,60 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
   const { placedItems } = usePlacementStore();
 
   const maxPayloadKg = truck?.max_payload_kg || 13000;
-  const bedLengthM = (truck?.bed_length_mm || 12000) / 1000;
-  const bedWidthM = (truck?.bed_width_mm || 2400) / 1000;
-  const bedHeightM = (truck?.usable_loading_height_mm || 2600) / 1000;
+  const bedLengthMm = truck?.bed_length_mm || 12000;
+  const bedWidthMm = truck?.bed_width_mm || 2400;
+  const bedHeightMm = truck?.usable_loading_height_mm || 2600;
+
+  const bedLengthM = bedLengthMm / 1000;
+  const bedWidthM = bedWidthMm / 1000;
+  const bedHeightM = bedHeightMm / 1000;
   const totalEnvelopeVolumeM3 = Number((bedLengthM * bedWidthM * bedHeightM).toFixed(1));
 
   // 1. Authoritative Calculations from actual placed items
   const totalPieces = placedItems.length;
 
-  const totalWeightKg = useMemo(() => {
-    return Math.round(
-      placedItems.reduce(
-        (sum, item) => sum + item.product_snapshot.weight_per_piece_kg * item.quantity,
-        0
-      )
-    );
-  }, [placedItems]);
+  const { totalWeightKg, cogMetrics } = useMemo(() => {
+    let weightSum = 0;
+    let weightedX = 0;
+    let weightedY = 0;
+    let weightedZ = 0;
+
+    for (const item of placedItems) {
+      const mass = item.product_snapshot.weight_per_piece_kg * item.quantity;
+      weightSum += mass;
+
+      const bounds = computeItemBounds(
+        [item.position_x_mm, item.position_y_mm, item.position_z_mm],
+        item.product_snapshot,
+        item.rotation_code
+      );
+      const cx = (bounds.minX + bounds.maxX) / 2;
+      const cy = (bounds.minY + bounds.maxY) / 2;
+      const cz = (bounds.minZ + bounds.maxZ) / 2;
+
+      weightedX += mass * cx;
+      weightedY += mass * cy;
+      weightedZ += mass * cz;
+    }
+
+    const cogX = weightSum > 0 ? Math.round(weightedX / weightSum) : Math.round(bedLengthMm / 2);
+    const cogY = weightSum > 0 ? Math.round(weightedY / weightSum) : Math.round(bedWidthMm / 2);
+    const cogZ = weightSum > 0 ? Math.round(weightedZ / weightSum) : 0;
+
+    const longPct = Number(((cogX / (bedLengthMm || 12000)) * 100).toFixed(1));
+    const latPct = Number(((cogY / (bedWidthMm || 2400)) * 100).toFixed(1));
+
+    return {
+      totalWeightKg: Math.round(weightSum),
+      cogMetrics: {
+        xMm: cogX,
+        yMm: cogY,
+        zMm: cogZ,
+        longPct,
+        latPct,
+      },
+    };
+  }, [placedItems, bedLengthMm, bedWidthMm]);
 
   const remainingPayloadKg = Math.max(0, maxPayloadKg - totalWeightKg);
   const payloadUtilizationPct = Math.min(100, (totalWeightKg / maxPayloadKg) * 100);
@@ -104,7 +143,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
 
   const isValid = totalWeightKg <= maxPayloadKg;
 
-  // SVG circular gauge calculation (using payload / defined capacity)
+  // SVG circular gauge calculation
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
   const displayPercentage = volumeUtilizationPct > 0 ? volumeUtilizationPct : Number(payloadUtilizationPct.toFixed(1));
@@ -148,24 +187,22 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
                   strokeDasharray={circumference}
                   strokeDashoffset={strokeDashoffset}
                   strokeLinecap="round"
-                  stroke="currentColor"
-                  fill="transparent"
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-extrabold text-white tracking-tight">
+                <span className="text-xl font-bold font-mono text-white tracking-tight">
                   {displayPercentage}%
                 </span>
-                <span className="text-[9px] text-slate-400">Capacity</span>
+                <span className="text-[10px] text-slate-400 font-medium">Vol Util</span>
               </div>
             </div>
 
-            {/* Quick Metrics */}
-            <div className="flex-1 min-w-0 space-y-2">
+            {/* Payload Utilization Summary */}
+            <div className="flex-1 space-y-1.5">
               <div>
-                <span className="text-[10px] text-slate-400 font-medium block">Loaded Volume</span>
-                <span className="text-sm font-bold text-white font-mono">
-                  {loadedVolumeM3} <span className="text-xs text-slate-400 font-normal">/ {totalEnvelopeVolumeM3} m³</span>
+                <span className="text-[10px] text-slate-400 font-medium block">Payload Util</span>
+                <span className="text-base font-bold font-mono text-cyan-400">
+                  {payloadUtilizationPct.toFixed(1)}%
                 </span>
               </div>
               <div>
@@ -191,6 +228,50 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
                 <span>Overload Payload Exceeded!</span>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Center of Gravity (CoG) Balance Section */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <Compass className="w-3.5 h-3.5 text-amber-400" />
+              <span>Center of Gravity (CoG)</span>
+            </h3>
+            <span className="text-[10px] text-amber-400 font-mono font-semibold">
+              {cogMetrics.longPct}% Long.
+            </span>
+          </div>
+
+          <div className="bg-[#131d31]/80 rounded-lg p-2.5 border border-slate-800/80 space-y-2 text-xs">
+            {/* Balance Bar: Front to Rear */}
+            <div>
+              <div className="flex justify-between text-[10px] text-slate-400 mb-1">
+                <span>Front (0%)</span>
+                <span className="text-amber-300 font-mono font-bold">X: {cogMetrics.xMm} mm</span>
+                <span>Rear (100%)</span>
+              </div>
+              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden relative">
+                <div
+                  className="h-full bg-gradient-to-r from-blue-500 via-amber-400 to-rose-500 transition-all duration-300 rounded-full"
+                  style={{ width: `${Math.min(100, Math.max(0, cogMetrics.longPct))}%` }}
+                />
+                <div
+                  className="absolute top-0 bottom-0 w-1 bg-white shadow"
+                  style={{ left: `${Math.min(100, Math.max(0, cogMetrics.longPct))}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Lateral and Vertical CoG Details */}
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/60 text-[11px] font-mono">
+              <div className="text-slate-300">
+                Y (Lateral): <span className="text-cyan-400 font-semibold">{cogMetrics.yMm} mm</span> ({cogMetrics.latPct}%)
+              </div>
+              <div className="text-slate-300">
+                Z (Height): <span className="text-cyan-400 font-semibold">{cogMetrics.zMm} mm</span>
+              </div>
+            </div>
           </div>
         </div>
 
