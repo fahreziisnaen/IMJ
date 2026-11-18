@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import { Camera, Maximize2, Sliders, Eye } from 'lucide-react';
 import { Truck, Product } from '../../types';
 import { ProceduralTruckModel } from '../../engine/truck/ProceduralTruckModel';
-import { ProceduralSteelLoad } from '../../engine/scene/ProceduralSteelLoad';
 import { DimensionAnnotations } from '../../engine/measurement/DimensionAnnotations';
+import { PlacementInteractionLayer } from '../../engine/placement/PlacementInteractionLayer';
+import { SimulatorToolbar } from './SimulatorToolbar';
+import { usePlacementStore } from '../../stores/placementStore';
 
 type CameraPreset = '3d' | 'top' | 'front' | 'side' | 'perspective';
 
@@ -23,8 +25,8 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
   const [showGrid, setShowGrid] = useState(true);
   const [showDimensions, setShowDimensions] = useState(true);
   const controlsRef = useRef<any>(null);
+  const { activeTool } = usePlacementStore();
 
-  // Fallback default truck if none loaded yet
   const truck: Truck = activeTruck || {
     id: 'default-trk',
     code: 'TRK-TRONTON-12M',
@@ -66,12 +68,9 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
     controlsRef.current.update();
   };
 
-  const lengthM = truck.bed_length_mm / 1000;
-  const widthM = truck.bed_width_mm / 1000;
-
   return (
     <main className="flex-1 relative bg-gradient-to-b from-[#0b101c] via-[#0d1527] to-[#070b14] overflow-hidden select-none">
-      {/* Floating Top Camera Toolbar */}
+      {/* 1. Floating Top Camera Toolbar */}
       <div className="absolute top-3 left-4 z-10 flex items-center gap-1.5 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-lg border border-slate-800 shadow-lg">
         {cameraPresets.map((preset) => {
           const isActive = activeCamera === preset.id;
@@ -91,7 +90,10 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
         })}
       </div>
 
-      {/* Floating Top Right Viewport Tools */}
+      {/* 2. Interactive Placement & Action Toolbar (Undo, Redo, Rotate, Duplicate, Delete, Grid) */}
+      <SimulatorToolbar truck={truck} />
+
+      {/* 3. Floating Top Right Viewport Tools */}
       <div className="absolute top-3 right-4 z-10 flex items-center gap-1.5 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-lg border border-slate-800 shadow-lg">
         <button
           onClick={() => alert('Screenshot captured')}
@@ -133,24 +135,21 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
         </button>
       </div>
 
-      {/* Real Dimension Overlays with Callout Badges */}
+      {/* 4. Real Dimension Overlays with Callout Badges */}
       {showDimensions && (
         <>
-          {/* Bed Length Dimension */}
           <div className="absolute bottom-28 left-1/3 -translate-x-1/2 z-10 flex items-center gap-2 pointer-events-none">
             <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
               <span>{truck.bed_length_mm.toLocaleString()} mm</span>
             </div>
           </div>
-          {/* Bed Width Dimension */}
           <div className="absolute bottom-20 right-1/4 z-10 flex items-center gap-2 pointer-events-none">
             <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
               <span>{truck.bed_width_mm.toLocaleString()} mm</span>
             </div>
           </div>
-          {/* Bed Height Dimension */}
           <div className="absolute top-1/2 right-1/3 z-10 flex items-center gap-2 pointer-events-none">
             <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
@@ -160,7 +159,7 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
         </>
       )}
 
-      {/* Coordinate Axis Gizmo Indicator (Bottom Left) */}
+      {/* 5. Coordinate Axis Gizmo Indicator (Bottom Left) */}
       <div className="absolute bottom-4 left-4 z-10 bg-[#0f172a]/85 backdrop-blur-md p-2 rounded-lg border border-slate-800/80 flex flex-col items-center pointer-events-none">
         <svg viewBox="0 0 60 60" className="w-12 h-12">
           <circle cx="30" cy="30" r="3" fill="#cbd5e1" />
@@ -174,7 +173,7 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
         <span className="text-[9px] text-slate-400 font-mono mt-0.5">Truck-Local (mm)</span>
       </div>
 
-      {/* 3D WebGL Canvas */}
+      {/* 6. 3D WebGL Canvas */}
       <Canvas
         shadows
         camera={{ position: [11, 8, 12], fov: 42 }}
@@ -182,7 +181,7 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
       >
         <color attach="background" args={['#0a0e1a']} />
         
-        {/* Warehouse Industrial Lighting Environment */}
+        {/* Lighting */}
         <ambientLight intensity={0.65} />
         <directionalLight
           position={[15, 20, 10]}
@@ -211,20 +210,16 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
           />
         )}
 
-        {/* 1. Procedural Custom Truck Assembly */}
+        {/* Procedural Custom Truck */}
         <ProceduralTruckModel truck={truck} showEnvelope={true} />
 
-        {/* 2. Procedural Extruded Steel Products Load */}
-        <ProceduralSteelLoad
-          products={products}
-          truckLengthM={lengthM}
-          truckWidthM={widthM}
-        />
+        {/* 3D Placement Interaction Layer: Placed items & Ghost preview */}
+        <PlacementInteractionLayer truck={truck} />
 
-        {/* 3. 3D Dimension Leader Lines */}
+        {/* 3D Dimension Leader Lines */}
         <DimensionAnnotations truck={truck} visible={showDimensions} />
 
-        {/* Camera Orbit Controls */}
+        {/* Camera Orbit Controls (Disabled panning while placing) */}
         <OrbitControls
           ref={controlsRef}
           makeDefault

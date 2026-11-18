@@ -49,3 +49,4 @@ console.assert(Math.abs(extrudedDepth - lengthM) < tolerance, `Extruded depth ($
 console.log(`✓ Extrusion length verified: extruded depth is ${extrudedDepth} m, exactly matches ${lengthM} m`);
 
 console.log('--- ALL 3D GEOMETRY ACCEPTANCE TESTS PASSED ---');
+

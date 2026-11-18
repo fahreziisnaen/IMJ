@@ -13,6 +13,7 @@ import { ProductModal } from '../features/products/ProductModal';
 import { ProfileInspectorModal } from '../features/simulator/ProfileInspectorModal';
 import { TrucksView } from '../features/trucks/TrucksView';
 import { ModulePlaceholderView } from '../features/views/ModuleViews';
+import { usePlacementStore } from '../stores/placementStore';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,6 +39,8 @@ const MainLayout: React.FC = () => {
   const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
   const [productToInspect, setProductToInspect] = useState<Product | null>(null);
   const [activeTruck, setActiveTruck] = useState<Truck | null>(null);
+
+  const { loadInitialDemoItems, placedItems } = usePlacementStore();
 
   // Sync hash changes
   useEffect(() => {
@@ -83,6 +86,13 @@ const MainLayout: React.FC = () => {
     }
   }, [trucks, activeTruck]);
 
+  // Load initial demo load once products and truck are ready
+  useEffect(() => {
+    if (products.length > 0 && activeTruck && placedItems.length === 0) {
+      loadInitialDemoItems(products, activeTruck);
+    }
+  }, [products, activeTruck, placedItems.length, loadInitialDemoItems]);
+
   // Mutation to add product from simulator modal
   const addProductMutation = useMutation({
     mutationFn: (data: Partial<Product>) => createProduct(data),
@@ -126,14 +136,14 @@ const MainLayout: React.FC = () => {
               onInspectProduct={(prod) => setProductToInspect(prod)}
             />
 
-            {/* Center: Dominant 3D Truck Viewport with Procedural Geometry & Custom Truck Bed */}
+            {/* Center: Dominant 3D Truck Viewport with Interactive Placement & Snapping */}
             <Viewport3DContainer
               activeTruck={activeTruck}
               products={products}
             />
 
-            {/* Right: Live Loading Summary */}
-            <LoadingSummaryPanel />
+            {/* Right: Live Loading Summary derived from actual placed items */}
+            <LoadingSummaryPanel truck={activeTruck} />
           </div>
 
           {/* Bottom Dock: Truck Info, Validation Status, Mode Toggle, Save/Report Actions */}

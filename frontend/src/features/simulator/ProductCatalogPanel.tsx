@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Layers, Search, Filter, Plus, Eye } from 'lucide-react';
+import { Layers, Search, Filter, Plus, Eye, PlusCircle } from 'lucide-react';
 import { getProducts } from '../../services/api';
 import { Product, ProfileType } from '../../types';
+import { usePlacementStore } from '../../stores/placementStore';
 
 interface ProductCatalogPanelProps {
   onSelectProduct?: (product: Product) => void;
@@ -11,7 +12,6 @@ interface ProductCatalogPanelProps {
   onInspectProduct?: (product: Product) => void;
 }
 
-// Profile Thumbnail Component rendering 3D isometric representation
 const ProfileThumbnail: React.FC<{ type: ProfileType }> = ({ type }) => {
   switch (type) {
     case 'RHS':
@@ -73,6 +73,7 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'hollow' | 'beam' | 'angle' | 'bar'>('all');
+  const { setCandidateProduct, candidateProduct, placedItems } = usePlacementStore();
 
   const filterTabs = [
     { id: 'all', label: 'All' },
@@ -88,7 +89,6 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
     queryFn: () => getProducts({ search: searchQuery }),
   });
 
-  // Client filtering on profile categories
   const filteredProducts = products.filter((product) => {
     if (activeFilter === 'all') return true;
     if (activeFilter === 'hollow') return product.profile_type === 'RHS' || product.profile_type === 'SHS';
@@ -152,42 +152,77 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
         ) : (
           filteredProducts.map((product) => {
             const isSelected = selectedProductId === product.id;
+            const isBeingPlaced = candidateProduct?.id === product.id;
+            
+            // Count placed pieces for this product
+            const placedCount = placedItems.filter(
+              (it) => it.product_snapshot.sku === product.sku
+            ).length;
+            const remainingStock = Math.max(0, product.stock_qty - placedCount);
+
             return (
               <div
                 key={product.id}
                 onClick={() => onSelectProduct?.(product)}
-                className={`group p-2 rounded-lg cursor-pointer transition-all flex items-center gap-2.5 border ${
-                  isSelected
-                    ? 'bg-blue-950/40 border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
+                className={`group p-2 rounded-lg cursor-pointer transition-all flex flex-col gap-1.5 border ${
+                  isBeingPlaced
+                    ? 'bg-cyan-950/50 border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)]'
+                    : isSelected
+                    ? 'bg-blue-950/40 border-blue-400'
                     : 'bg-[#131d31]/80 border-slate-800/80 hover:bg-[#18243c] hover:border-slate-700'
                 }`}
               >
-                {/* 3D Profile Isometric Thumbnail */}
-                <div className="bg-[#0b1220] p-1 rounded-md border border-slate-800 flex items-center justify-center shrink-0">
-                  <ProfileThumbnail type={product.profile_type} />
+                <div className="flex items-center gap-2.5">
+                  {/* 3D Profile Isometric Thumbnail */}
+                  <div className="bg-[#0b1220] p-1 rounded-md border border-slate-800 flex items-center justify-center shrink-0">
+                    <ProfileThumbnail type={product.profile_type} />
+                  </div>
+
+                  {/* Product Specs */}
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-bold text-slate-100 truncate">{product.name}</div>
+                    <div className="text-[11px] text-slate-400 leading-tight">
+                      {product.length_mm.toLocaleString()} mm • {product.weight_per_piece_kg} kg/pc
+                    </div>
+                    <div className="text-[10px] text-cyan-400 font-medium mt-0.5">
+                      Stock: <span className="font-semibold">{remainingStock}</span> / {product.stock_qty} pcs
+                    </div>
+                  </div>
+
+                  {/* 3D Inspector Button */}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onInspectProduct?.(product);
+                    }}
+                    title="Inspect 3D Geometry"
+                    className="opacity-0 group-hover:opacity-100 p-1.5 rounded bg-slate-800 text-slate-300 hover:text-cyan-400 hover:bg-slate-700 transition-all shrink-0"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </button>
                 </div>
 
-                {/* Product Specs */}
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-bold text-slate-100 truncate">{product.name}</div>
-                  <div className="text-[11px] text-slate-400 leading-tight">
-                    {product.length_mm.toLocaleString()} mm • {product.weight_per_piece_kg} kg/pc
-                  </div>
-                  <div className="text-[10px] text-cyan-400 font-medium mt-0.5">
-                    Stock: <span className="font-semibold">{product.stock_qty}</span>
-                  </div>
-                </div>
-
-                {/* 3D Inspector Button */}
+                {/* Explicit "Add to Truck" Action Button */}
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    onInspectProduct?.(product);
+                    if (isBeingPlaced) {
+                      setCandidateProduct(null);
+                    } else {
+                      setCandidateProduct(product);
+                    }
                   }}
-                  title="Inspect 3D Profile Geometry"
-                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded bg-slate-800 text-slate-300 hover:text-cyan-400 hover:bg-slate-700 transition-all shrink-0"
+                  disabled={remainingStock <= 0}
+                  className={`w-full py-1 px-2 rounded text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                    isBeingPlaced
+                      ? 'bg-cyan-500 text-black shadow-glow-cyan'
+                      : remainingStock <= 0
+                      ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      : 'bg-blue-600/70 hover:bg-blue-600 text-white'
+                  }`}
                 >
-                  <Eye className="w-3.5 h-3.5" />
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>{isBeingPlaced ? 'Placing... (Click Bed)' : 'Add to Truck'}</span>
                 </button>
               </div>
             );

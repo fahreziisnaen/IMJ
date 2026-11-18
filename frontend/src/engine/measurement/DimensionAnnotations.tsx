@@ -102,3 +102,4 @@ export const DimensionAnnotations: React.FC<DimensionAnnotationsProps> = ({
     </group>
   );
 };
+

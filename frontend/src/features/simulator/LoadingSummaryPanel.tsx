@@ -1,42 +1,126 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { CheckCircle2, Box, Layers, Weight, AlertCircle } from 'lucide-react';
+import { Truck } from '../../types';
+import { usePlacementStore } from '../../stores/placementStore';
 
 interface LoadingSummaryPanelProps {
-  volumeUtilization?: number;
-  loadedVolumeM3?: number;
-  totalVolumeM3?: number;
-  totalWeightKg?: number;
-  maxPayloadKg?: number;
-  totalPieces?: number;
-  productTypes?: number;
-  layers?: number;
-  remainingPayloadKg?: number;
-  isValid?: boolean;
+  truck?: Truck | null;
 }
 
-export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({
-  volumeUtilization = 92.8,
-  loadedVolumeM3 = 66.8,
-  totalVolumeM3 = 72.0,
-  totalWeightKg = 12380,
-  maxPayloadKg = 13000,
-  totalPieces = 320,
-  productTypes = 5,
-  layers = 4,
-  remainingPayloadKg = 620,
-  isValid = true,
-}) => {
-  // SVG circular gauge calculation
+export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck }) => {
+  const { placedItems } = usePlacementStore();
+
+  const maxPayloadKg = truck?.max_payload_kg || 13000;
+  const bedLengthM = (truck?.bed_length_mm || 12000) / 1000;
+  const bedWidthM = (truck?.bed_width_mm || 2400) / 1000;
+  const bedHeightM = (truck?.usable_loading_height_mm || 2600) / 1000;
+  const totalEnvelopeVolumeM3 = Number((bedLengthM * bedWidthM * bedHeightM).toFixed(1));
+
+  // 1. Authoritative Calculations from actual placed items
+  const totalPieces = placedItems.length;
+
+  const totalWeightKg = useMemo(() => {
+    return Math.round(
+      placedItems.reduce(
+        (sum, item) => sum + item.product_snapshot.weight_per_piece_kg * item.quantity,
+        0
+      )
+    );
+  }, [placedItems]);
+
+  const remainingPayloadKg = Math.max(0, maxPayloadKg - totalWeightKg);
+  const payloadUtilizationPct = Math.min(100, (totalWeightKg / maxPayloadKg) * 100);
+
+  // Volume occupied by pieces (in m3)
+  const loadedVolumeM3 = useMemo(() => {
+    let volM3 = 0;
+    for (const item of placedItems) {
+      const p = item.product_snapshot;
+      const lengthM = p.length_mm / 1000;
+      let areaM2 = 0.05 * 0.05;
+      const params = p.profile_parameters || {};
+
+      if (p.profile_type === 'RHS' || p.profile_type === 'SHS') {
+        const w = Number(params.width_mm || 50) / 1000;
+        const h = Number(params.height_mm || params.width_mm || 50) / 1000;
+        areaM2 = w * h;
+      } else if (p.profile_type === 'WF' || p.profile_type === 'I_BEAM' || p.profile_type === 'CHANNEL') {
+        const w = Number(params.width_mm || params.flange_width_mm || 75) / 1000;
+        const d = Number(params.depth_mm || 150) / 1000;
+        areaM2 = w * d;
+      } else if (p.profile_type === 'ROUND_BAR') {
+        const r = (Number(params.diameter_mm || 16) / 2) / 1000;
+        areaM2 = Math.PI * r * r;
+      } else {
+        const w = Number(params.width_mm || 50) / 1000;
+        const t = Number(params.thickness_mm || 6) / 1000;
+        areaM2 = w * t;
+      }
+      volM3 += areaM2 * lengthM * item.quantity;
+    }
+    return Number(volM3.toFixed(1));
+  }, [placedItems]);
+
+  // Defined envelope volume utilization metric
+  const volumeUtilizationPct = Math.min(
+    100,
+    Number(((loadedVolumeM3 / (totalEnvelopeVolumeM3 || 72)) * 100).toFixed(1))
+  );
+
+  // Unique product types
+  const productTypesCount = useMemo(() => {
+    const set = new Set(placedItems.map((it) => it.product_snapshot.sku));
+    return set.size;
+  }, [placedItems]);
+
+  // Maximum layers detected from position Z
+  const layersCount = useMemo(() => {
+    if (placedItems.length === 0) return 0;
+    const zPositions = placedItems.map((it) => it.position_z_mm);
+    const uniqueZ = new Set(zPositions);
+    return Math.max(1, uniqueZ.size);
+  }, [placedItems]);
+
+  // Product breakdown calculation
+  const breakdown = useMemo(() => {
+    const counts: Record<string, { product: any; count: number }> = {};
+    for (const item of placedItems) {
+      const sku = item.product_snapshot.sku;
+      if (!counts[sku]) {
+        counts[sku] = { product: item.product_snapshot, count: 0 };
+      }
+      counts[sku].count += item.quantity;
+    }
+
+    return Object.values(counts)
+      .map(({ product, count }) => ({
+        name: product.name,
+        color: product.display_color || '#3b82f6',
+        count,
+        percentage: totalPieces > 0 ? Number(((count / totalPieces) * 100).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+  }, [placedItems, totalPieces]);
+
+  const isValid = totalWeightKg <= maxPayloadKg;
+
+  // SVG circular gauge calculation (using payload / defined capacity)
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (volumeUtilization / 100) * circumference;
+  const displayPercentage = volumeUtilizationPct > 0 ? volumeUtilizationPct : Number(payloadUtilizationPct.toFixed(1));
+  const strokeDashoffset = circumference - (displayPercentage / 100) * circumference;
 
   return (
     <aside className="w-80 bg-imj-panel/95 border-l border-imj-border flex flex-col shrink-0 select-none z-20 overflow-hidden">
       {/* Header */}
-      <div className="p-3 border-b border-imj-border flex items-center gap-2">
-        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-        <h2 className="text-sm font-semibold text-white tracking-wide">Loading Summary</h2>
+      <div className="p-3 border-b border-imj-border flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <h2 className="text-sm font-semibold text-white tracking-wide">Loading Summary</h2>
+        </div>
+        <span className="text-[10px] text-cyan-400 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">
+          Live Placements
+        </span>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-4">
@@ -59,7 +143,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({
                   cx="48"
                   cy="48"
                   r={radius}
-                  className="text-emerald-400 transition-all duration-700 ease-out"
+                  className={`${isValid ? 'text-emerald-400' : 'text-rose-500'} transition-all duration-500 ease-out`}
                   strokeWidth="7"
                   strokeDasharray={circumference}
                   strokeDashoffset={strokeDashoffset}
@@ -70,8 +154,9 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-xl font-extrabold text-white tracking-tight">
-                  {volumeUtilization}%
+                  {displayPercentage}%
                 </span>
+                <span className="text-[9px] text-slate-400">Capacity</span>
               </div>
             </div>
 
@@ -80,12 +165,12 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({
               <div>
                 <span className="text-[10px] text-slate-400 font-medium block">Loaded Volume</span>
                 <span className="text-sm font-bold text-white font-mono">
-                  {loadedVolumeM3} <span className="text-xs text-slate-400 font-normal">/ {totalVolumeM3} m³</span>
+                  {loadedVolumeM3} <span className="text-xs text-slate-400 font-normal">/ {totalEnvelopeVolumeM3} m³</span>
                 </span>
               </div>
               <div>
                 <span className="text-[10px] text-slate-400 font-medium block">Total Weight</span>
-                <span className="text-sm font-bold text-white font-mono">
+                <span className={`text-sm font-bold font-mono ${isValid ? 'text-white' : 'text-rose-400'}`}>
                   {totalWeightKg.toLocaleString()}{' '}
                   <span className="text-xs text-slate-400 font-normal">/ {maxPayloadKg.toLocaleString()} kg</span>
                 </span>
@@ -103,7 +188,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({
             ) : (
               <div className="flex items-center gap-1.5 px-3 py-1 bg-rose-950/60 border border-rose-500/40 rounded-full text-rose-400 text-xs font-semibold">
                 <AlertCircle className="w-3.5 h-3.5" />
-                <span>Invalid Loading</span>
+                <span>Overload Payload Exceeded!</span>
               </div>
             )}
           </div>
@@ -118,7 +203,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({
                 <Box className="w-3.5 h-3.5 text-cyan-400" />
                 <span>Total Pieces</span>
               </div>
-              <span className="font-bold text-white font-mono">{totalPieces}</span>
+              <span className="font-bold text-white font-mono">{totalPieces} pcs</span>
             </div>
 
             <div className="flex items-center justify-between">
@@ -126,7 +211,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({
                 <Layers className="w-3.5 h-3.5 text-blue-400" />
                 <span>Product Types</span>
               </div>
-              <span className="font-bold text-white font-mono">{productTypes}</span>
+              <span className="font-bold text-white font-mono">{productTypesCount}</span>
             </div>
 
             <div className="flex items-center justify-between">
@@ -134,7 +219,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({
                 <Layers className="w-3.5 h-3.5 text-amber-400" />
                 <span>Layers</span>
               </div>
-              <span className="font-bold text-white font-mono">{layers}</span>
+              <span className="font-bold text-white font-mono">{layersCount}</span>
             </div>
 
             <div className="flex items-center justify-between">
@@ -149,44 +234,39 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({
 
         {/* Product Breakdown Section */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Product Breakdown</h3>
-          <div className="space-y-1.5">
-            <div className="bg-[#131d31]/80 rounded-lg p-2 border border-slate-800/80 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-3 h-3 rounded-sm bg-blue-500 shrink-0"></span>
-                <span className="text-slate-200 truncate font-medium">RHS 50x50x2.3</span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-slate-300 font-mono">120 pcs</span>
-                <span className="text-slate-500 text-[11px]">37.5%</span>
-              </div>
-            </div>
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Product Breakdown</h3>
+            <span className="text-[10px] text-slate-500 font-mono">{breakdown.length} items</span>
+          </div>
 
-            <div className="bg-[#131d31]/80 rounded-lg p-2 border border-slate-800/80 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-3 h-3 rounded-sm bg-amber-500 shrink-0"></span>
-                <span className="text-slate-200 truncate font-medium">WF 150x75x5x7</span>
+          <div className="space-y-1.5 max-h-48 overflow-y-auto">
+            {breakdown.length === 0 ? (
+              <div className="text-center py-4 text-xs text-slate-500 bg-[#131d31]/50 rounded-lg">
+                No steel pieces placed yet.
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-slate-300 font-mono">80 pcs</span>
-                <span className="text-slate-500 text-[11px]">32.5%</span>
-              </div>
-            </div>
-
-            <div className="bg-[#131d31]/80 rounded-lg p-2 border border-slate-800/80 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-3 h-3 rounded-sm bg-purple-500 shrink-0"></span>
-                <span className="text-slate-200 truncate font-medium">Angle 40x40x4</span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-slate-300 font-mono">60 pcs</span>
-                <span className="text-slate-500 text-[11px]">30.0%</span>
-              </div>
-            </div>
+            ) : (
+              breakdown.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="bg-[#131d31]/80 rounded-lg p-2 border border-slate-800/80 flex items-center justify-between text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-3 h-3 rounded-sm shrink-0 border border-slate-700"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span className="text-slate-200 truncate font-medium">{item.name}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-slate-300 font-mono">{item.count} pcs</span>
+                    <span className="text-slate-500 text-[11px] font-mono">{item.percentage}%</span>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
     </aside>
   );
 };
-

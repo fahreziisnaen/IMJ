@@ -241,3 +241,4 @@ export const ProceduralTruckModel: React.FC<ProceduralTruckModelProps> = ({
     </group>
   );
 };
+

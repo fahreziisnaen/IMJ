@@ -102,3 +102,4 @@ export const ProfileInspectorModal: React.FC<ProfileInspectorModalProps> = ({
     </div>
   );
 };
+
