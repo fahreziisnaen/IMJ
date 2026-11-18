@@ -162,3 +162,42 @@ export interface FullValidationReport {
   checks: ValidationCheckResult[];
   warnings: string[];
 }
+
+
+export interface UnplacedItemRecord {
+  product_id?: string;
+  sku: string;
+  name: string;
+  requested_qty: number;
+  placed_qty: number;
+  unplaced_qty: number;
+  reason: string;
+}
+
+export interface OptimizationResult {
+  run_id: string;
+  algorithm_name: string;
+  algorithm_version: string;
+  status: 'succeeded' | 'partial' | 'infeasible' | 'failed';
+  objective: string;
+  placements: LoadingItem[];
+  unplaced_items: UnplacedItemRecord[];
+  metrics: SessionMetrics;
+  warnings: string[];
+  runtime_ms: number;
+  message: string;
+}
+
+export interface OptimizationSolveRequest {
+  truck_id?: string;
+  truck_snapshot?: Truck;
+  items: Array<{
+    product_id?: string;
+    product_snapshot: Product;
+    requested_qty: number;
+    priority: number;
+  }>;
+  objective: string;
+  allowed_rotations?: RotationCode[];
+  time_limit_ms?: number;
+}

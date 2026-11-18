@@ -28,6 +28,7 @@ function getRotationY(code: RotationCode): number {
 export const PlacementInteractionLayer: React.FC<PlacementInteractionLayerProps> = ({ truck }) => {
   const {
     placedItems,
+    previewItems,
     selectedItemIds,
     activeTool,
     candidateProduct,
@@ -39,6 +40,9 @@ export const PlacementInteractionLayer: React.FC<PlacementInteractionLayerProps>
     setGhost,
     placeCandidate,
   } = usePlacementStore();
+
+  const isPreviewActive = !!previewItems;
+  const itemsToRender = previewItems || placedItems;
 
   const lengthM = truck.bed_length_mm / 1000;
   const widthM = truck.bed_width_mm / 1000;
@@ -100,8 +104,8 @@ export const PlacementInteractionLayer: React.FC<PlacementInteractionLayerProps>
         <meshBasicMaterial />
       </mesh>
 
-      {/* 2. Render Placed Steel Items */}
-      {placedItems.map((item) => {
+      {/* 2. Render Placed Steel Items (or Optimization Preview Items) */}
+      {itemsToRender.map((item) => {
         const isSelected = selectedItemIds.includes(item.id);
         const geom = getOrCreateSteelGeometry(item.product_snapshot);
         const rotY = getRotationY(item.rotation_code);
@@ -117,6 +121,7 @@ export const PlacementInteractionLayer: React.FC<PlacementInteractionLayerProps>
             position={[posX, posY, posZ]}
             rotation={[0, rotY, 0]}
             onClick={(e) => {
+              if (isPreviewActive) return;
               e.stopPropagation();
               selectItem(item.id, e.shiftKey);
             }}
@@ -125,8 +130,10 @@ export const PlacementInteractionLayer: React.FC<PlacementInteractionLayerProps>
             <mesh geometry={geom} castShadow receiveShadow>
               <meshStandardMaterial
                 color={item.product_snapshot.display_color || '#3b82f6'}
-                roughness={0.4}
-                metalness={0.65}
+                roughness={isPreviewActive ? 0.2 : 0.4}
+                metalness={isPreviewActive ? 0.8 : 0.65}
+                emissive={isPreviewActive ? '#1e3a8a' : '#000000'}
+                emissiveIntensity={isPreviewActive ? 0.35 : 0.0}
               />
             </mesh>
 

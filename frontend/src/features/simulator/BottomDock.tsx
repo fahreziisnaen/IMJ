@@ -20,6 +20,7 @@ interface BottomDockProps {
   onSelectTruck?: (truck: Truck) => void;
   onSaveSession?: () => void;
   onGenerateReport?: () => void;
+  onOpenOptimization?: () => void;
   loadingMode?: LoadingMode;
   onLoadingModeChange?: (mode: LoadingMode) => void;
 }
@@ -30,6 +31,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   onSelectTruck,
   onSaveSession,
   onGenerateReport,
+  onOpenOptimization,
   loadingMode = 'manual',
   onLoadingModeChange,
 }) => {
@@ -283,7 +285,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             <span>Manual</span>
           </button>
           <button
-            onClick={() => handleModeChange('automatic')}
+            onClick={() => {
+              handleModeChange('automatic');
+              onOpenOptimization?.();
+            }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-all ${
               currentMode === 'automatic'
                 ? 'bg-blue-600 text-white shadow-glow-blue'

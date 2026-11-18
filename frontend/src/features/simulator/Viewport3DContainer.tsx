@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import * as THREE from 'three';
-import { Camera, Maximize2, Sliders, Eye, Target } from 'lucide-react';
+import { Camera, Maximize2, Sliders, Eye, Target, Sparkles, Check, X } from 'lucide-react';
 import { Truck, Product } from '../../types';
 import { ProceduralTruckModel } from '../../engine/truck/ProceduralTruckModel';
 import { DimensionAnnotations } from '../../engine/measurement/DimensionAnnotations';
@@ -27,7 +27,7 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
   const [showDimensions, setShowDimensions] = useState(true);
   const [showCoG, setShowCoG] = useState(true);
   const controlsRef = useRef<any>(null);
-  const { activeTool } = usePlacementStore();
+  const { activeTool, previewItems, optimizationResult, applyPreview, discardPreview } = usePlacementStore();
 
   const truck: Truck = activeTruck || {
     id: 'default-trk',
@@ -94,6 +94,45 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
 
       {/* 2. Interactive Placement & Action Toolbar (Undo, Redo, Rotate, Duplicate, Delete, Grid) */}
       <SimulatorToolbar truck={truck} />
+
+      {/* 2b. 3D Optimization Preview Comparison Bar */}
+      {previewItems && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 bg-[#0f172a]/95 backdrop-blur-md border border-cyan-500/80 rounded-xl px-4 py-2.5 shadow-2xl flex items-center gap-4 text-xs select-none animate-fade-in">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
+            <div>
+              <div className="font-bold text-white flex items-center gap-2">
+                <span>3D Optimization Preview</span>
+                <span className="text-[10px] text-cyan-300 font-mono bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-700/50">
+                  {optimizationResult?.algorithm_name || 'Heuristic'}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-300 font-mono mt-0.5">
+                {previewItems.length} batang diusulkan | {optimizationResult?.metrics?.total_cargo_mass_kg?.toLocaleString()} kg ({optimizationResult?.metrics?.payload_utilization_pct}% payload)
+              </div>
+            </div>
+          </div>
+
+          <div className="h-8 w-[1px] bg-slate-700/80" />
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={applyPreview}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-glow-green transition-all"
+            >
+              <Check className="w-4 h-4" />
+              <span>Terapkan Susunan</span>
+            </button>
+            <button
+              onClick={discardPreview}
+              className="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 border border-slate-700 transition-all"
+            >
+              <X className="w-4 h-4" />
+              <span>Batalkan</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 3. Floating Top Right Viewport Tools */}
       <div className="absolute top-3 right-4 z-10 flex items-center gap-1.5 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-lg border border-slate-800 shadow-lg">

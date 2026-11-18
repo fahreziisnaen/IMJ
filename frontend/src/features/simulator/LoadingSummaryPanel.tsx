@@ -9,7 +9,9 @@ interface LoadingSummaryPanelProps {
 }
 
 export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck }) => {
-  const { placedItems } = usePlacementStore();
+  const { placedItems, previewItems, optimizationResult } = usePlacementStore();
+  const isPreview = !!previewItems;
+  const activeItems = previewItems || placedItems;
 
   const maxPayloadKg = truck?.max_payload_kg || 13000;
   const bedLengthMm = truck?.bed_length_mm || 12000;
@@ -22,7 +24,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
   const totalEnvelopeVolumeM3 = Number((bedLengthM * bedWidthM * bedHeightM).toFixed(1));
 
   // 1. Authoritative Calculations from actual placed items
-  const totalPieces = placedItems.length;
+  const totalPieces = activeItems.length;
 
   const { totalWeightKg, cogMetrics } = useMemo(() => {
     let weightSum = 0;
@@ -30,7 +32,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
     let weightedY = 0;
     let weightedZ = 0;
 
-    for (const item of placedItems) {
+    for (const item of activeItems) {
       const mass = item.product_snapshot.weight_per_piece_kg * item.quantity;
       weightSum += mass;
 
@@ -65,7 +67,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
         latPct,
       },
     };
-  }, [placedItems, bedLengthMm, bedWidthMm]);
+  }, [activeItems, bedLengthMm, bedWidthMm]);
 
   const remainingPayloadKg = Math.max(0, maxPayloadKg - totalWeightKg);
   const payloadUtilizationPct = Math.min(100, (totalWeightKg / maxPayloadKg) * 100);
@@ -73,7 +75,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
   // Volume occupied by pieces (in m3)
   const loadedVolumeM3 = useMemo(() => {
     let volM3 = 0;
-    for (const item of placedItems) {
+    for (const item of activeItems) {
       const p = item.product_snapshot;
       const lengthM = p.length_mm / 1000;
       let areaM2 = 0.05 * 0.05;
@@ -98,7 +100,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
       volM3 += areaM2 * lengthM * item.quantity;
     }
     return Number(volM3.toFixed(1));
-  }, [placedItems]);
+  }, [activeItems]);
 
   // Defined envelope volume utilization metric
   const volumeUtilizationPct = Math.min(
@@ -108,22 +110,22 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
 
   // Unique product types
   const productTypesCount = useMemo(() => {
-    const set = new Set(placedItems.map((it) => it.product_snapshot.sku));
+    const set = new Set(activeItems.map((it) => it.product_snapshot.sku));
     return set.size;
-  }, [placedItems]);
+  }, [activeItems]);
 
   // Maximum layers detected from position Z
   const layersCount = useMemo(() => {
-    if (placedItems.length === 0) return 0;
-    const zPositions = placedItems.map((it) => it.position_z_mm);
+    if (activeItems.length === 0) return 0;
+    const zPositions = activeItems.map((it) => it.position_z_mm);
     const uniqueZ = new Set(zPositions);
     return Math.max(1, uniqueZ.size);
-  }, [placedItems]);
+  }, [activeItems]);
 
   // Product breakdown calculation
   const breakdown = useMemo(() => {
     const counts: Record<string, { product: any; count: number }> = {};
-    for (const item of placedItems) {
+    for (const item of activeItems) {
       const sku = item.product_snapshot.sku;
       if (!counts[sku]) {
         counts[sku] = { product: item.product_snapshot, count: 0 };
@@ -139,7 +141,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
         percentage: totalPieces > 0 ? Number(((count / totalPieces) * 100).toFixed(1)) : 0,
       }))
       .sort((a, b) => b.count - a.count);
-  }, [placedItems, totalPieces]);
+  }, [activeItems, totalPieces]);
 
   const isValid = totalWeightKg <= maxPayloadKg;
 
@@ -157,9 +159,15 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           <h2 className="text-sm font-semibold text-white tracking-wide">Loading Summary</h2>
         </div>
-        <span className="text-[10px] text-cyan-400 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">
-          Live Placements
-        </span>
+        {isPreview ? (
+          <span className="text-[10px] text-amber-300 font-mono bg-amber-950/60 px-2 py-0.5 rounded border border-amber-500/60 animate-pulse">
+            3D Preview Mode
+          </span>
+        ) : (
+          <span className="text-[10px] text-cyan-400 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">
+            Live Placements
+          </span>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-4">

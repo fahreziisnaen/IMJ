@@ -22,6 +22,13 @@ interface PlacementState {
   undoStack: LoadingItem[][];
   redoStack: LoadingItem[][];
 
+  // Optimization 3D Preview State
+  previewItems: LoadingItem[] | null;
+  optimizationResult: any | null;
+  setPreview: (items: LoadingItem[] | null, result?: any | null) => void;
+  applyPreview: () => void;
+  discardPreview: () => void;
+
   // Actions
   setCandidateProduct: (product: Product | null) => void;
   setActiveTool: (tool: 'select' | 'place' | 'move') => void;
@@ -62,6 +69,30 @@ export const usePlacementStore = create<PlacementState>((set, get) => ({
   rotation: 'R0',
   undoStack: [],
   redoStack: [],
+  previewItems: null,
+  optimizationResult: null,
+
+  setPreview: (items, result = null) => {
+    set({ previewItems: items, optimizationResult: result });
+  },
+
+  applyPreview: () => {
+    const { previewItems, placedItems, undoStack } = get();
+    if (!previewItems) return;
+
+    set({
+      undoStack: [...undoStack, placedItems],
+      redoStack: [],
+      placedItems: previewItems,
+      previewItems: null,
+      optimizationResult: null,
+      selectedItemIds: [],
+    });
+  },
+
+  discardPreview: () => {
+    set({ previewItems: null, optimizationResult: null });
+  },
 
   setCandidateProduct: (product) => {
     set({

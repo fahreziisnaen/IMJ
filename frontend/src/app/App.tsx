@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useMutation } from '@tanstack/react-query';
 import { NavigationTab, Product, Truck } from '../types';
-import { getHealthStatus, getTrucks, getProducts, createProduct, createLoadingSession, replaceLoadingSessionItems } from '../services/api';
+import { getHealthStatus, getTrucks, getProducts, createProduct, createLoadingSession, replaceLoadingSessionItems, solveOptimization } from '../services/api';
 import { Navbar } from '../components/common/Navbar';
 import { Footer } from '../components/common/Footer';
 import { ProductCatalogPanel } from '../features/simulator/ProductCatalogPanel';
@@ -11,6 +11,7 @@ import { BottomDock } from '../features/simulator/BottomDock';
 import { ProductsView } from '../features/products/ProductsView';
 import { ProductModal } from '../features/products/ProductModal';
 import { ProfileInspectorModal } from '../features/simulator/ProfileInspectorModal';
+import { OptimizationModal } from '../features/simulator/OptimizationModal';
 import { TrucksView } from '../features/trucks/TrucksView';
 import { ModulePlaceholderView } from '../features/views/ModuleViews';
 import { usePlacementStore } from '../stores/placementStore';
@@ -42,6 +43,9 @@ const MainLayout: React.FC = () => {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [activeSessionNumber, setActiveSessionNumber] = useState<string>('LS-DRAFT-001');
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [isOptimizationModalOpen, setIsOptimizationModalOpen] = useState(() => {
+    return typeof window !== 'undefined' && window.location.search.includes('openOptimize=true');
+  });
 
   const { loadInitialDemoItems, placedItems } = usePlacementStore();
 
@@ -95,6 +99,38 @@ const MainLayout: React.FC = () => {
       loadInitialDemoItems(products, activeTruck);
     }
   }, [products, activeTruck, placedItems.length, loadInitialDemoItems]);
+
+  // Handle URL-triggered 3D optimization preview
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('previewOptimize=true') && products.length > 0 && activeTruck) {
+      solveOptimization({
+        truck_snapshot: activeTruck,
+        items: products.slice(0, 3).map((p) => ({
+          product_id: p.id,
+          product_snapshot: p,
+          requested_qty: p.profile_type === 'WF' ? 8 : 14,
+          priority: p.profile_type === 'WF' ? 3 : 1,
+        })),
+        objective: 'maximize_payload',
+        allowed_rotations: ['R0'],
+      }).then((result) => {
+        const previewPlacements = (result.placements || []).map((p: any, idx: number) => ({
+          id: `opt-preview-${idx}`,
+          session_id: 'opt-preview',
+          product_id: p.product_id,
+          product_snapshot: p.product_snapshot,
+          quantity: p.quantity || 1,
+          position_x_mm: p.position_x_mm,
+          position_y_mm: p.position_y_mm,
+          position_z_mm: p.position_z_mm,
+          rotation_code: p.rotation_code || 'R0',
+          layer_index: p.layer_index || 0,
+          validation: p.validation || { is_valid: true, collision: false, out_of_bounds: false },
+        }));
+        usePlacementStore.getState().setPreview(previewPlacements, result);
+      });
+    }
+  }, [products, activeTruck]);
 
   // Mutation to add product from simulator modal
   const addProductMutation = useMutation({
@@ -187,6 +223,7 @@ const MainLayout: React.FC = () => {
             onSelectTruck={handleSelectActiveTruck}
             onSaveSession={handleSaveSession}
             onGenerateReport={handleGenerateReport}
+            onOpenOptimization={() => setIsOptimizationModalOpen(true)}
           />
         </div>
       ) : activeTab === 'products' ? (
@@ -233,6 +270,14 @@ const MainLayout: React.FC = () => {
         product={productToInspect}
         isOpen={!!productToInspect}
         onClose={() => setProductToInspect(null)}
+      />
+
+      {/* 3D Packing Optimization Modal */}
+      <OptimizationModal
+        isOpen={isOptimizationModalOpen}
+        onClose={() => setIsOptimizationModalOpen(false)}
+        truck={activeTruck}
+        products={products}
       />
     </div>
   );

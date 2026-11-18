@@ -190,3 +190,17 @@ export async function completeLoadingSession(id: string): Promise<any> {
   }
   return response.json();
 }
+
+// Optimization API
+export async function solveOptimization(payload: any): Promise<any> {
+  const response = await fetch(`${API_BASE_URL}/optimization/solve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Optimization request failed (${response.status})`);
+  }
+  return response.json();
+}

@@ -14,20 +14,21 @@ export const CenterOfGravityMarker: React.FC<CenterOfGravityMarkerProps> = ({
   truck,
   visible = true,
 }) => {
-  const { placedItems } = usePlacementStore();
+  const { placedItems, previewItems } = usePlacementStore();
+  const activeItems = previewItems || placedItems;
 
   const lengthM = truck.bed_length_mm / 1000;
   const widthM = truck.bed_width_mm / 1000;
 
   const cogData = useMemo(() => {
-    if (placedItems.length === 0) return null;
+    if (activeItems.length === 0) return null;
 
     let totalMass = 0;
     let weightedX = 0;
     let weightedY = 0;
     let weightedZ = 0;
 
-    for (const item of placedItems) {
+    for (const item of activeItems) {
       const mass = item.product_snapshot.weight_per_piece_kg * item.quantity;
       totalMass += mass;
 
@@ -78,7 +79,7 @@ export const CenterOfGravityMarker: React.FC<CenterOfGravityMarkerProps> = ({
       balanceDesc,
       totalMass: Math.round(totalMass),
     };
-  }, [placedItems, truck, lengthM, widthM]);
+  }, [activeItems, truck, lengthM, widthM]);
 
   if (!visible || !cogData) return null;
 
@@ -137,7 +138,7 @@ export const CenterOfGravityMarker: React.FC<CenterOfGravityMarkerProps> = ({
         position={[0, 0.35, 0]}
         center
         distanceFactor={18}
-        zIndexRange={[100, 0]}
+        zIndexRange={[10, 0]}
         style={{ pointerEvents: 'none', userSelect: 'none' }}
       >
         <div className="bg-[#0b1324]/95 backdrop-blur-md border border-amber-500/80 shadow-2xl rounded-lg px-2.5 py-1.5 min-w-[190px] text-white">
