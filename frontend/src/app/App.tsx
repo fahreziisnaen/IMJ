@@ -15,6 +15,8 @@ import { OptimizationModal } from '../features/simulator/OptimizationModal';
 import { TrucksView } from '../features/trucks/TrucksView';
 import { LoadingHistoryView } from '../features/history/LoadingHistoryView';
 import { ReportsView } from '../features/reports/ReportsView';
+import { DashboardView } from '../features/dashboard/DashboardView';
+import { SettingsView } from '../features/settings/SettingsView';
 import { ModulePlaceholderView } from '../features/views/ModuleViews';
 import { usePlacementStore } from '../stores/placementStore';
 
@@ -231,7 +233,12 @@ const MainLayout: React.FC = () => {
       <Navbar activeTab={activeTab} onTabChange={handleTabChange} />
 
       {/* 2. Main Workspace Body */}
-      {activeTab === 'simulator' ? (
+      {activeTab === 'dashboard' ? (
+        <DashboardView
+          onNavigateTab={handleTabChange}
+          onOpenSession={handleOpenSessionInSimulator}
+        />
+      ) : activeTab === 'simulator' ? (
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {/* Main 3-Column 3D Simulator Region */}
           <div className="flex-1 flex min-h-0 overflow-hidden relative">
@@ -284,6 +291,8 @@ const MainLayout: React.FC = () => {
           initialSessionId={reportSessionId || activeSessionId}
           onNavigateToSimulator={() => handleTabChange('simulator')}
         />
+      ) : activeTab === 'settings' ? (
+        <SettingsView />
       ) : (
         <ModulePlaceholderView 
           tab={activeTab} 
