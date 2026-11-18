@@ -1,0 +1,116 @@
+export type ProfileType = 
+  | 'SHS' 
+  | 'RHS' 
+  | 'WF' 
+  | 'I_BEAM' 
+  | 'ANGLE' 
+  | 'CHANNEL' 
+  | 'FLAT_BAR' 
+  | 'ROUND_BAR' 
+  | 'SQUARE_BAR' 
+  | 'CUSTOM';
+
+export interface ProductProfileParameters {
+  width_mm?: number;
+  height_mm?: number;
+  thickness_mm?: number;
+  web_thickness_mm?: number;
+  flange_thickness_mm?: number;
+  outer_diameter_mm?: number;
+  wall_thickness_mm?: number;
+  polygon_vertices?: [number, number][];
+  [key: string]: unknown;
+}
+
+export interface Product {
+  id: string;
+  sku: string;
+  name: string;
+  profile_type: ProfileType;
+  length_mm: number;
+  weight_per_piece_kg: number;
+  stock_qty: number;
+  material_grade?: string;
+  display_color?: string;
+  is_active: boolean;
+  profile_parameters?: ProductProfileParameters;
+}
+
+export interface Truck {
+  id: string;
+  code: string;
+  name: string;
+  bed_length_mm: number;
+  bed_width_mm: number;
+  usable_loading_height_mm: number;
+  max_payload_kg: number;
+  tare_weight_kg: number;
+  max_gross_weight_kg?: number;
+  max_front_axle_load_kg?: number;
+  max_rear_axle_load_kg?: number;
+  wheelbase_mm?: number;
+  front_axle_position_mm?: number;
+  rear_axle_position_mm?: number;
+  max_front_overhang_mm?: number;
+  max_rear_overhang_mm?: number;
+  sidewall_height_mm?: number;
+  configuration: Record<string, unknown>;
+  is_active: boolean;
+}
+
+export type LoadingMode = 'manual' | 'automatic' | 'mixed';
+export type SessionStatus = 'draft' | 'validating' | 'optimized' | 'approved' | 'completed' | 'cancelled';
+export type RotationCode = 'R0' | 'R90' | 'R180' | 'R270';
+
+export interface LoadingItem {
+  id: string;
+  session_id: string;
+  product_id?: string;
+  product_snapshot: Product;
+  quantity: number;
+  position_x_mm: number;
+  position_y_mm: number;
+  position_z_mm: number;
+  rotation_code: RotationCode;
+  layer_index?: number;
+  placement_group?: string;
+  validation: {
+    is_valid: boolean;
+    collision: boolean;
+    out_of_bounds: boolean;
+    reason?: string;
+  };
+}
+
+export interface LoadingSession {
+  id: string;
+  session_number: string;
+  truck_id: string;
+  mode: LoadingMode;
+  status: SessionStatus;
+  truck_snapshot: Truck;
+  requested_objective?: string;
+  items: LoadingItem[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HealthInfo {
+  status: string;
+  app_name: string;
+  version: string;
+  environment: string;
+  database_status: string;
+  db_dialect: string;
+  timestamp: string;
+}
+
+export type NavigationTab = 
+  | 'dashboard' 
+  | 'simulator' 
+  | 'products' 
+  | 'trucks' 
+  | 'history' 
+  | 'reports' 
+  | 'settings';
+
