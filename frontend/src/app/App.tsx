@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useMutation } from '@tanstack/react-query';
 import { NavigationTab, Product, Truck } from '../types';
-import { getHealthStatus, getTrucks, createProduct } from '../services/api';
+import { getHealthStatus, getTrucks, getProducts, createProduct } from '../services/api';
 import { Navbar } from '../components/common/Navbar';
 import { Footer } from '../components/common/Footer';
 import { ProductCatalogPanel } from '../features/simulator/ProductCatalogPanel';
@@ -10,6 +10,7 @@ import { LoadingSummaryPanel } from '../features/simulator/LoadingSummaryPanel';
 import { BottomDock } from '../features/simulator/BottomDock';
 import { ProductsView } from '../features/products/ProductsView';
 import { ProductModal } from '../features/products/ProductModal';
+import { ProfileInspectorModal } from '../features/simulator/ProfileInspectorModal';
 import { TrucksView } from '../features/trucks/TrucksView';
 import { ModulePlaceholderView } from '../features/views/ModuleViews';
 
@@ -35,6 +36,7 @@ const MainLayout: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavigationTab>(getInitialTab);
   const [selectedProductId, setSelectedProductId] = useState<string>('prod-1');
   const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
+  const [productToInspect, setProductToInspect] = useState<Product | null>(null);
   const [activeTruck, setActiveTruck] = useState<Truck | null>(null);
 
   // Sync hash changes
@@ -60,6 +62,12 @@ const MainLayout: React.FC = () => {
     queryKey: ['backend-health'],
     queryFn: getHealthStatus,
     refetchInterval: 10000,
+  });
+
+  // Fetch products list for 3D load generation
+  const { data: products = [] } = useQuery({
+    queryKey: ['products'],
+    queryFn: () => getProducts(),
   });
 
   // Fetch trucks list
@@ -115,10 +123,14 @@ const MainLayout: React.FC = () => {
               selectedProductId={selectedProductId}
               onSelectProduct={handleSelectProduct}
               onOpenAddProductModal={() => setIsAddProductModalOpen(true)}
+              onInspectProduct={(prod) => setProductToInspect(prod)}
             />
 
-            {/* Center: Dominant 3D Truck Viewport dynamically scaled to active truck */}
-            <Viewport3DContainer activeTruck={activeTruck} />
+            {/* Center: Dominant 3D Truck Viewport with Procedural Geometry & Custom Truck Bed */}
+            <Viewport3DContainer
+              activeTruck={activeTruck}
+              products={products}
+            />
 
             {/* Right: Live Loading Summary */}
             <LoadingSummaryPanel />
@@ -162,6 +174,13 @@ const MainLayout: React.FC = () => {
         onSave={async (data) => {
           await addProductMutation.mutateAsync(data);
         }}
+      />
+
+      {/* 3D Profile Inspector Modal */}
+      <ProfileInspectorModal
+        product={productToInspect}
+        isOpen={!!productToInspect}
+        onClose={() => setProductToInspect(null)}
       />
     </div>
   );

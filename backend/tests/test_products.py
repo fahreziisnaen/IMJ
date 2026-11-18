@@ -154,3 +154,4 @@ def test_update_and_soft_delete_product():
         list_res = client.get("/api/v1/products")
         active_ids = [p["id"] for p in list_res.json()]
         assert pid not in active_ids
+

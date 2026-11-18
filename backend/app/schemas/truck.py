@@ -71,3 +71,4 @@ class TruckResponse(TruckBase):
     updated_at: str
 
     model_config = {"from_attributes": True}
+

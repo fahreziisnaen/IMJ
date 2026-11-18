@@ -218,3 +218,4 @@ export const TrucksView: React.FC<TrucksViewProps> = ({
     </div>
   );
 };
+

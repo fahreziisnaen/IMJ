@@ -3,106 +3,22 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import * as THREE from 'three';
 import { Camera, Maximize2, Sliders, Eye } from 'lucide-react';
-import { Truck } from '../../types';
+import { Truck, Product } from '../../types';
+import { ProceduralTruckModel } from '../../engine/truck/ProceduralTruckModel';
+import { ProceduralSteelLoad } from '../../engine/scene/ProceduralSteelLoad';
+import { DimensionAnnotations } from '../../engine/measurement/DimensionAnnotations';
 
 type CameraPreset = '3d' | 'top' | 'front' | 'side' | 'perspective';
 
 interface Viewport3DContainerProps {
   activeTruck?: Truck | null;
+  products?: Product[];
 }
 
-// 3D Truck Bed & Loading Envelope dynamically generated from truck master parameters
-const DynamicTruckScene: React.FC<{ truck: Truck }> = ({ truck }) => {
-  // Convert mm to meters for Three.js rendering
-  const length = truck.bed_length_mm / 1000;
-  const width = truck.bed_width_mm / 1000;
-  const height = truck.usable_loading_height_mm / 1000;
-  const sidewallHeight = (truck.sidewall_height_mm || 400) / 1000;
-
-  return (
-    <group position={[-length / 2, 0, -width / 2]}>
-      {/* Usable Bed Floor Surface */}
-      <mesh position={[length / 2, 0.05, width / 2]} receiveShadow>
-        <boxGeometry args={[length, 0.1, width]} />
-        <meshStandardMaterial color="#334155" roughness={0.7} metalness={0.4} />
-      </mesh>
-
-      {/* Headboard / Front Barrier */}
-      <mesh position={[0.05, height / 2, width / 2]} castShadow>
-        <boxGeometry args={[0.1, height, width]} />
-        <meshStandardMaterial color="#475569" roughness={0.6} metalness={0.5} />
-      </mesh>
-
-      {/* Guard Side Rails / Sidewalls */}
-      <mesh position={[length / 2, sidewallHeight / 2, 0.02]} castShadow>
-        <boxGeometry args={[length, sidewallHeight, 0.04]} />
-        <meshStandardMaterial color="#64748b" roughness={0.5} metalness={0.6} />
-      </mesh>
-      <mesh position={[length / 2, sidewallHeight / 2, width - 0.02]} castShadow>
-        <boxGeometry args={[length, sidewallHeight, 0.04]} />
-        <meshStandardMaterial color="#64748b" roughness={0.5} metalness={0.6} />
-      </mesh>
-
-      {/* Loading Envelope Bounding Wireframe (Active Loading Volume) */}
-      <lineSegments position={[length / 2, height / 2, width / 2]}>
-        <edgesGeometry args={[new THREE.BoxGeometry(length, height, width)]} />
-        <lineBasicMaterial color="#38bdf8" transparent opacity={0.35} />
-      </lineSegments>
-
-      {/* Cabin Fallback Indicator */}
-      <group position={[-1.6, 1.3, width / 2]}>
-        <mesh castShadow>
-          <boxGeometry args={[2.2, 2.6, width + 0.1]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.3} metalness={0.2} />
-        </mesh>
-        {/* Windshield */}
-        <mesh position={[0.5, 0.45, 0]}>
-          <boxGeometry args={[1.1, 1.1, width + 0.05]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.1} metalness={0.8} />
-        </mesh>
-      </group>
-
-      {/* Procedural Wheel Fallbacks proportional to bed length */}
-      {[-0.6, length * 0.7, length * 0.85].map((xPos, idx) => (
-        <group key={idx}>
-          <mesh position={[xPos, -0.4, -0.1]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.45, 0.45, 0.35, 24]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.9} />
-          </mesh>
-          <mesh position={[xPos, -0.4, width + 0.1]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.45, 0.45, 0.35, 24]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.9} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Loaded Steel Bars Sample (scaled to bed length) */}
-      <mesh position={[length / 2, 0.3, width / 2]} castShadow receiveShadow>
-        <boxGeometry args={[Math.min(length - 0.2, 11.8), 0.4, width * 0.9]} />
-        <meshStandardMaterial color="#2563eb" roughness={0.4} metalness={0.7} />
-      </mesh>
-
-      <mesh position={[length / 2 - 0.5, 0.8, width / 2]} castShadow receiveShadow>
-        <boxGeometry args={[Math.min(length * 0.75, 9.5), 0.6, width * 0.85]} />
-        <meshStandardMaterial color="#3b82f6" roughness={0.4} metalness={0.6} />
-      </mesh>
-
-      {/* Active Selection / Placement Ghost Wireframe */}
-      <group position={[length * 0.85, 0.8, width / 2]}>
-        <mesh castShadow>
-          <boxGeometry args={[Math.min(length * 0.2, 2.2), 0.6, width * 0.8]} />
-          <meshStandardMaterial color="#0284c7" transparent opacity={0.85} roughness={0.3} metalness={0.5} />
-        </mesh>
-        <lineSegments>
-          <edgesGeometry args={[new THREE.BoxGeometry(Math.min(length * 0.2, 2.22), 0.62, width * 0.82)]} />
-          <lineBasicMaterial color="#38bdf8" linewidth={2} />
-        </lineSegments>
-      </group>
-    </group>
-  );
-};
-
-export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({ activeTruck }) => {
+export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
+  activeTruck,
+  products = [],
+}) => {
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
   const [showGrid, setShowGrid] = useState(true);
   const [showDimensions, setShowDimensions] = useState(true);
@@ -149,6 +65,9 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({ active
     }
     controlsRef.current.update();
   };
+
+  const lengthM = truck.bed_length_mm / 1000;
+  const widthM = truck.bed_width_mm / 1000;
 
   return (
     <main className="flex-1 relative bg-gradient-to-b from-[#0b101c] via-[#0d1527] to-[#070b14] overflow-hidden select-none">
@@ -214,32 +133,35 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({ active
         </button>
       </div>
 
-      {/* Dynamic Dimension Overlays based on active truck */}
+      {/* Real Dimension Overlays with Callout Badges */}
       {showDimensions && (
         <>
           {/* Bed Length Dimension */}
           <div className="absolute bottom-28 left-1/3 -translate-x-1/2 z-10 flex items-center gap-2 pointer-events-none">
-            <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md">
-              {truck.bed_length_mm.toLocaleString()} mm
+            <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+              <span>{truck.bed_length_mm.toLocaleString()} mm</span>
             </div>
           </div>
           {/* Bed Width Dimension */}
           <div className="absolute bottom-20 right-1/4 z-10 flex items-center gap-2 pointer-events-none">
-            <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md">
-              {truck.bed_width_mm.toLocaleString()} mm
+            <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+              <span>{truck.bed_width_mm.toLocaleString()} mm</span>
             </div>
           </div>
           {/* Bed Height Dimension */}
           <div className="absolute top-1/2 right-1/3 z-10 flex items-center gap-2 pointer-events-none">
-            <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md">
-              {truck.usable_loading_height_mm.toLocaleString()} mm
+            <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+              <span>{truck.usable_loading_height_mm.toLocaleString()} mm</span>
             </div>
           </div>
         </>
       )}
 
       {/* Coordinate Axis Gizmo Indicator (Bottom Left) */}
-      <div className="absolute bottom-4 left-4 z-10 bg-[#0f172a]/80 backdrop-blur-md p-2 rounded-lg border border-slate-800/80 flex flex-col items-center pointer-events-none">
+      <div className="absolute bottom-4 left-4 z-10 bg-[#0f172a]/85 backdrop-blur-md p-2 rounded-lg border border-slate-800/80 flex flex-col items-center pointer-events-none">
         <svg viewBox="0 0 60 60" className="w-12 h-12">
           <circle cx="30" cy="30" r="3" fill="#cbd5e1" />
           <line x1="30" y1="30" x2="30" y2="8" stroke="#3b82f6" strokeWidth="2.5" />
@@ -260,34 +182,49 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({ active
       >
         <color attach="background" args={['#0a0e1a']} />
         
-        <ambientLight intensity={0.7} />
+        {/* Warehouse Industrial Lighting Environment */}
+        <ambientLight intensity={0.65} />
         <directionalLight
           position={[15, 20, 10]}
           intensity={1.5}
           castShadow
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
+          shadow-bias={-0.0001}
         />
-        <directionalLight position={[-10, 15, -10]} intensity={0.6} />
-        <pointLight position={[0, 8, 0]} intensity={0.8} color="#38bdf8" />
+        <directionalLight position={[-12, 14, -10]} intensity={0.5} />
+        <pointLight position={[0, 8, 0]} intensity={0.7} color="#38bdf8" />
 
+        {/* Industrial Ground Grid */}
         {showGrid && (
           <Grid
             position={[0, -0.01, 0]}
-            args={[30, 30]}
+            args={[32, 32]}
             cellSize={0.5}
             cellThickness={0.8}
             cellColor="#1e293b"
             sectionSize={2.0}
             sectionThickness={1.5}
             sectionColor="#334155"
-            fadeDistance={25}
+            fadeDistance={28}
             fadeStrength={1.5}
           />
         )}
 
-        <DynamicTruckScene truck={truck} />
+        {/* 1. Procedural Custom Truck Assembly */}
+        <ProceduralTruckModel truck={truck} showEnvelope={true} />
 
+        {/* 2. Procedural Extruded Steel Products Load */}
+        <ProceduralSteelLoad
+          products={products}
+          truckLengthM={lengthM}
+          truckWidthM={widthM}
+        />
+
+        {/* 3. 3D Dimension Leader Lines */}
+        <DimensionAnnotations truck={truck} visible={showDimensions} />
+
+        {/* Camera Orbit Controls */}
         <OrbitControls
           ref={controlsRef}
           makeDefault

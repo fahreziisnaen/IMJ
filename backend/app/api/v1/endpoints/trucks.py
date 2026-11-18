@@ -92,3 +92,4 @@ def delete_truck(
     if not success:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Truck not found")
     return None
+

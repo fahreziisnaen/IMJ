@@ -123,3 +123,4 @@ def seed_default_trucks(db: Session):
 
     for t in default_trucks:
         create_truck(db, t)
+

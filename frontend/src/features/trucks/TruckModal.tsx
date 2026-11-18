@@ -272,3 +272,4 @@ export const TruckModal: React.FC<TruckModalProps> = ({
     </div>
   );
 };
+

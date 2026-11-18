@@ -181,3 +181,4 @@ def seed_default_products(db: Session):
 
     for p in default_products:
         create_product(db, p)
+

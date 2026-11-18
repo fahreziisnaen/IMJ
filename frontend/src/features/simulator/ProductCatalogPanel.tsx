@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Layers, Search, Filter, Plus } from 'lucide-react';
+import { Layers, Search, Filter, Plus, Eye } from 'lucide-react';
 import { getProducts } from '../../services/api';
 import { Product, ProfileType } from '../../types';
 
@@ -8,6 +8,7 @@ interface ProductCatalogPanelProps {
   onSelectProduct?: (product: Product) => void;
   selectedProductId?: string;
   onOpenAddProductModal?: () => void;
+  onInspectProduct?: (product: Product) => void;
 }
 
 // Profile Thumbnail Component rendering 3D isometric representation
@@ -68,6 +69,7 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
   onSelectProduct,
   selectedProductId,
   onOpenAddProductModal,
+  onInspectProduct,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'hollow' | 'beam' | 'angle' | 'bar'>('all');
@@ -154,14 +156,14 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
               <div
                 key={product.id}
                 onClick={() => onSelectProduct?.(product)}
-                className={`p-2 rounded-lg cursor-pointer transition-all flex items-center gap-3 border ${
+                className={`group p-2 rounded-lg cursor-pointer transition-all flex items-center gap-2.5 border ${
                   isSelected
                     ? 'bg-blue-950/40 border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
                     : 'bg-[#131d31]/80 border-slate-800/80 hover:bg-[#18243c] hover:border-slate-700'
                 }`}
               >
                 {/* 3D Profile Isometric Thumbnail */}
-                <div className="bg-[#0b1220] p-1 rounded-md border border-slate-800 flex items-center justify-center">
+                <div className="bg-[#0b1220] p-1 rounded-md border border-slate-800 flex items-center justify-center shrink-0">
                   <ProfileThumbnail type={product.profile_type} />
                 </div>
 
@@ -175,6 +177,18 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
                     Stock: <span className="font-semibold">{product.stock_qty}</span>
                   </div>
                 </div>
+
+                {/* 3D Inspector Button */}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onInspectProduct?.(product);
+                  }}
+                  title="Inspect 3D Profile Geometry"
+                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded bg-slate-800 text-slate-300 hover:text-cyan-400 hover:bg-slate-700 transition-all shrink-0"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                </button>
               </div>
             );
           })

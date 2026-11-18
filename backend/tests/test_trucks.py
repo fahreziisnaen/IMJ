@@ -100,3 +100,4 @@ def test_update_and_soft_delete_truck():
         list_res = client.get("/api/v1/trucks")
         active_ids = [t["id"] for t in list_res.json()]
         assert tid not in active_ids
+
