@@ -25,7 +25,7 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
   const [showGrid, setShowGrid] = useState(true);
   const [showDimensions, setShowDimensions] = useState(true);
-  const [showCoG, setShowCoG] = useState(true);
+  const [showCoG, setShowCoG] = useState(false);
   const controlsRef = useRef<any>(null);
   const { activeTool, previewItems, optimizationResult, applyPreview, discardPreview } = usePlacementStore();
 
@@ -163,12 +163,15 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
         </button>
         <button
           onClick={() => setShowCoG(!showCoG)}
-          title="Toggle Center of Gravity (CoG) Marker"
-          className={`p-1.5 rounded transition-colors ${
-            showCoG ? 'text-amber-400 bg-slate-800/70' : 'text-slate-400 hover:text-white'
+          title="Tampilkan / Sembunyikan Titik Berat (CoG) 3D"
+          className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-all ${
+            showCoG
+              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-glow-amber'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
-          <Target className="w-4 h-4" />
+          <Target className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline font-mono">CoG 3D: {showCoG ? 'ON' : 'OFF'}</span>
         </button>
         <button
           onClick={() => {

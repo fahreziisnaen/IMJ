@@ -85,26 +85,26 @@ export const CenterOfGravityMarker: React.FC<CenterOfGravityMarkerProps> = ({
 
   return (
     <group position={cogData.worldPos}>
-      {/* 1. Core Center of Gravity Sphere (Dual-color Gold / Amber) */}
+      {/* 1. Core Center of Gravity Sphere (Sleek, Compact Dual-color Gold / Amber) */}
       <mesh castShadow>
-        <sphereGeometry args={[0.16, 24, 24]} />
+        <sphereGeometry args={[0.06, 20, 20]} />
         <meshStandardMaterial
           color="#f59e0b"
           roughness={0.2}
           metalness={0.8}
           emissive="#b45309"
-          emissiveIntensity={0.5}
+          emissiveIntensity={0.6}
         />
       </mesh>
 
-      {/* 2. Concentric Crosshair Gyro Rings */}
+      {/* 2. Concentric Crosshair Gyro Rings (Subtle) */}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.22, 0.25, 32]} />
-        <meshBasicMaterial color="#fbbf24" side={THREE.DoubleSide} />
+        <ringGeometry args={[0.09, 0.11, 24]} />
+        <meshBasicMaterial color="#fbbf24" side={THREE.DoubleSide} transparent opacity={0.8} />
       </mesh>
       <mesh rotation={[0, Math.PI / 2, 0]}>
-        <ringGeometry args={[0.22, 0.25, 32]} />
-        <meshBasicMaterial color="#38bdf8" side={THREE.DoubleSide} />
+        <ringGeometry args={[0.09, 0.11, 24]} />
+        <meshBasicMaterial color="#38bdf8" side={THREE.DoubleSide} transparent opacity={0.8} />
       </mesh>
 
       {/* 3. Vertical Plumb-Line to Bed Floor */}
@@ -121,55 +121,33 @@ export const CenterOfGravityMarker: React.FC<CenterOfGravityMarkerProps> = ({
         />
         <lineDashedMaterial
           color="#fbbf24"
-          dashSize={0.15}
-          gapSize={0.08}
-          linewidth={2}
+          dashSize={0.12}
+          gapSize={0.06}
+          linewidth={1.5}
+          transparent
+          opacity={0.6}
         />
       </line>
 
       {/* 4. Floor Contact Ring */}
       <mesh position={[0, -cogData.worldPos[1] + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.25, 0.32, 32]} />
-        <meshBasicMaterial color="#fbbf24" side={THREE.DoubleSide} transparent opacity={0.7} />
+        <ringGeometry args={[0.12, 0.16, 24]} />
+        <meshBasicMaterial color="#fbbf24" side={THREE.DoubleSide} transparent opacity={0.5} />
       </mesh>
 
-      {/* 5. 3D Floating Information Badge */}
+      {/* 5. Minimal Compact Floating Pill Badge */}
       <Html
-        position={[0, 0.35, 0]}
+        position={[0, 0.18, 0]}
         center
         distanceFactor={18}
         zIndexRange={[10, 0]}
         style={{ pointerEvents: 'none', userSelect: 'none' }}
       >
-        <div className="bg-[#0b1324]/95 backdrop-blur-md border border-amber-500/80 shadow-2xl rounded-lg px-2.5 py-1.5 min-w-[190px] text-white">
-          <div className="flex items-center justify-between border-b border-amber-500/30 pb-1 mb-1">
-            <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-              CoG Balance Point
-            </span>
-            <span className="text-[9px] font-mono text-cyan-300">
-              {cogData.totalMass.toLocaleString()} kg
-            </span>
-          </div>
-
-          <div className="text-[10px] font-mono grid grid-cols-2 gap-x-2 gap-y-0.5 text-slate-300">
-            <div>
-              X: <span className="text-white font-semibold">{cogData.xMm}</span> mm
-            </div>
-            <div>
-              Y: <span className="text-white font-semibold">{cogData.yMm}</span> mm
-            </div>
-            <div>
-              Z: <span className="text-white font-semibold">{cogData.zMm}</span> mm
-            </div>
-            <div>
-              Long: <span className="text-amber-300 font-semibold">{cogData.longPct}%</span>
-            </div>
-          </div>
-
-          <div className="mt-1 pt-1 border-t border-slate-800 text-[9px] text-center font-semibold text-emerald-400 bg-emerald-950/40 rounded py-0.5">
-            {cogData.balanceDesc}
-          </div>
+        <div className="bg-[#0b1324]/90 backdrop-blur-md border border-amber-500/60 shadow-xl rounded-full px-2.5 py-0.5 text-white flex items-center gap-1.5 text-[10px] font-mono whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span className="font-bold text-amber-300">CoG</span>
+          <span className="text-slate-300">X:{cogData.xMm} Y:{cogData.yMm}</span>
+          <span className="text-cyan-400 text-[9px] font-sans">({cogData.longPct}% Bal)</span>
         </div>
       </Html>
     </group>

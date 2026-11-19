@@ -70,6 +70,8 @@ def solve_3d_packing(
     objective: str = "maximize_payload",
     allowed_rotations: Optional[List[str]] = None,
     time_limit_ms: float = 3000.0,
+    stacking_strategy: str = "vertical_bundle",
+    max_bundle_width_mm: float = 600.0,
 ) -> OptimizationResult:
     """
     Industrial 3D Packing Heuristic Engine for Long Steel Products.
@@ -160,8 +162,21 @@ def solve_3d_packing(
         for rot in allowed_rotations:
             dim_x, dim_y, dim_z = get_oriented_dimensions(prod, rot)
 
-            # Sort anchor points: bottom-first (Z), front-first (X), left-first (Y)
-            anchor_points.sort(key=lambda pt: (pt[2], pt[0], pt[1]))
+            # Sort anchor points according to chosen stacking strategy
+            if stacking_strategy == "vertical_bundle":
+                bundle_w = max(100.0, min(max_bundle_width_mm, bed_width))
+                # Sort: Bay (X) -> Tier (Z // 1200) -> Bundle Lane (Y // bundle_w) -> Height (Z) -> Width (Y) -> Length (X)
+                anchor_points.sort(key=lambda pt: (
+                    int(pt[0] // max(1000.0, dim_x)),
+                    int(pt[2] // 1200.0),
+                    int(pt[1] // bundle_w),
+                    pt[2],
+                    pt[1],
+                    pt[0],
+                ))
+            else:
+                # Floor spread first: bottom-first (Z), front-first (X), left-first (Y)
+                anchor_points.sort(key=lambda pt: (pt[2], pt[0], pt[1]))
 
             for pt_x, pt_y, pt_z in anchor_points:
                 # Boundary check
@@ -187,7 +202,7 @@ def solve_3d_packing(
                 if collision:
                     continue
 
-                # Stacking / Support Check: if not on floor (Z > 2), must have support
+                # Stacking / Support Check: if not on floor (Z > 2), must have support beneath
                 if pt_z > 2.0:
                     has_support = False
                     for b in placed_bounds:
@@ -213,7 +228,7 @@ def solve_3d_packing(
                     "position_y_mm": int(round(pt_y)),
                     "position_z_mm": int(round(pt_z)),
                     "rotation_code": rot,
-                    "layer_index": int(round(pt_z / 100)),
+                    "layer_index": int(round(pt_z / max(10.0, dim_z))),
                     "validation": {"is_valid": True, "collision": False, "out_of_bounds": False},
                 }
 
@@ -221,6 +236,10 @@ def solve_3d_packing(
                 placed_bounds.append(candidate_box)
                 current_cargo_mass += piece_weight
                 sku_requested_map[piece["sku"]]["placed_qty"] += 1
+
+                # Clean up the used anchor point
+                if (pt_x, pt_y, pt_z) in anchor_points:
+                    anchor_points.remove((pt_x, pt_y, pt_z))
 
                 # Generate new anchor points adjacent to this placed item
                 new_anchors = [

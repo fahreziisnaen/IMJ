@@ -118,6 +118,8 @@ const MainLayout: React.FC = () => {
         })),
         objective: 'maximize_payload',
         allowed_rotations: ['R0'],
+        stacking_strategy: 'vertical_bundle',
+        max_bundle_width_mm: 500,
       }).then((result) => {
         const previewPlacements = (result.placements || []).map((p: any, idx: number) => ({
           id: `opt-preview-${idx}`,

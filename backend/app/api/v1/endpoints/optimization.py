@@ -38,6 +38,8 @@ def solve_direct_packing(
         objective=req.objective,
         allowed_rotations=req.allowed_rotations or ["R0"],
         time_limit_ms=req.time_limit_ms or 3000.0,
+        stacking_strategy=req.stacking_strategy or "vertical_bundle",
+        max_bundle_width_mm=req.max_bundle_width_mm or 600.0,
     )
     return result
 
@@ -64,6 +66,8 @@ def run_session_optimization(
         objective=req.objective,
         allowed_rotations=req.allowed_rotations or ["R0"],
         time_limit_ms=req.time_limit_ms or 3000.0,
+        stacking_strategy=req.stacking_strategy or "vertical_bundle",
+        max_bundle_width_mm=req.max_bundle_width_mm or 600.0,
     )
 
     # Persist optimization run record

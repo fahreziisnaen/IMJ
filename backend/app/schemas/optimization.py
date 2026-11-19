@@ -17,3 +17,5 @@ class OptimizationSolveRequest(BaseModel):
     objective: str = Field("maximize_payload", description="Objective: maximize_payload, maximize_pieces, priority_weighted, balanced_cog")
     allowed_rotations: Optional[List[str]] = Field(["R0"], description="Allowed rotation codes, e.g. ['R0', 'R90']")
     time_limit_ms: Optional[float] = Field(3000.0, ge=100.0, le=10000.0, description="Search time budget in milliseconds")
+    stacking_strategy: Optional[str] = Field("vertical_bundle", description="Stacking pattern: 'vertical_bundle' (stacked bundles) or 'floor_first'")
+    max_bundle_width_mm: Optional[float] = Field(600.0, ge=100.0, le=2400.0, description="Max width per bundle lane before stacking upward")
