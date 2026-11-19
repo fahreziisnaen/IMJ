@@ -298,14 +298,19 @@ export const usePlacementStore = create<PlacementState>((set, get) => ({
   },
 
   clearAll: () => {
-    const { placedItems, undoStack } = get();
-    if (placedItems.length === 0) return;
+    const { placedItems, previewItems, undoStack } = get();
+    const currentItems = previewItems || placedItems;
+    if (currentItems.length === 0) return;
 
     set({
-      undoStack: [...undoStack, placedItems],
+      undoStack: currentItems.length > 0 ? [...undoStack, currentItems] : undoStack,
       redoStack: [],
       placedItems: [],
+      previewItems: null,
+      optimizationResult: null,
       selectedItemIds: [],
+      candidateProduct: null,
+      placementGhost: null,
     });
   },
 

@@ -150,36 +150,85 @@ export const ProceduralTruckModel: React.FC<ProceduralTruckModelProps> = ({
         </mesh>
       </group>
 
-      {/* 4. Drop Sides / Side Rails with Stake Pockets */}
-      {sidewallHeight > 0 && (
-        <>
-          {/* Left drop side */}
-          <group position={[length / 2, sidewallHeight / 2, -0.035]}>
-            <mesh castShadow>
-              <boxGeometry args={[length, sidewallHeight, 0.04]} />
-              <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.6} />
+      {/* 4. Drop Sides / Side Rails with Aluminum Planks & Locking Posts (Matching Reference) */}
+      <group>
+        {/* Left Drop-Side Panels (Light Silver/Aluminum Ribbed Planks) */}
+        <group position={[length / 2, 0.32, -0.04]}>
+          {/* Main aluminum sideboard */}
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[length, 0.64, 0.04]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.35} metalness={0.5} />
+          </mesh>
+          {/* 3 Horizontal Planks / Recessed Grooves */}
+          {[-0.18, 0, 0.18].map((yRib, idx) => (
+            <mesh key={`rib-l-${idx}`} position={[0, yRib, -0.022]}>
+              <boxGeometry args={[length, 0.03, 0.01]} />
+              <meshStandardMaterial color="#64748b" roughness={0.5} metalness={0.6} />
             </mesh>
-            {/* Top Chrome Rail */}
-            <mesh position={[0, sidewallHeight / 2 + 0.02, 0]}>
-              <boxGeometry args={[length, 0.04, 0.05]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.2} metalness={0.85} />
+          ))}
+          {/* Vertical Locking Stanchion Posts */}
+          {Array.from({ length: Math.ceil(length / 2.4) + 1 }).map((_, i) => (
+            <mesh key={`post-l-${i}`} position={[-length / 2 + i * 2.4, 0, -0.025]} castShadow>
+              <boxGeometry args={[0.07, 0.66, 0.02]} />
+              <meshStandardMaterial color="#475569" roughness={0.4} metalness={0.7} />
             </mesh>
-          </group>
+          ))}
+          {/* Top Edge Rail */}
+          <mesh position={[0, 0.33, 0]}>
+            <boxGeometry args={[length + 0.04, 0.03, 0.05]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.2} metalness={0.85} />
+          </mesh>
+        </group>
 
-          {/* Right drop side */}
-          <group position={[length / 2, sidewallHeight / 2, width + 0.035]}>
-            <mesh castShadow>
-              <boxGeometry args={[length, sidewallHeight, 0.04]} />
-              <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.6} />
+        {/* Right Drop-Side Panels */}
+        <group position={[length / 2, 0.32, width + 0.04]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[length, 0.64, 0.04]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.35} metalness={0.5} />
+          </mesh>
+          {/* 3 Horizontal Planks / Recessed Grooves */}
+          {[-0.18, 0, 0.18].map((yRib, idx) => (
+            <mesh key={`rib-r-${idx}`} position={[0, yRib, 0.022]}>
+              <boxGeometry args={[length, 0.03, 0.01]} />
+              <meshStandardMaterial color="#64748b" roughness={0.5} metalness={0.6} />
             </mesh>
-            {/* Top Chrome Rail */}
-            <mesh position={[0, sidewallHeight / 2 + 0.02, 0]}>
-              <boxGeometry args={[length, 0.04, 0.05]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.2} metalness={0.85} />
+          ))}
+          {/* Vertical Locking Stanchion Posts */}
+          {Array.from({ length: Math.ceil(length / 2.4) + 1 }).map((_, i) => (
+            <mesh key={`post-r-${i}`} position={[-length / 2 + i * 2.4, 0, 0.025]} castShadow>
+              <boxGeometry args={[0.07, 0.66, 0.02]} />
+              <meshStandardMaterial color="#475569" roughness={0.4} metalness={0.7} />
             </mesh>
-          </group>
-        </>
-      )}
+          ))}
+          {/* Top Edge Rail */}
+          <mesh position={[0, 0.33, 0]}>
+            <boxGeometry args={[length + 0.04, 0.03, 0.05]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.2} metalness={0.85} />
+          </mesh>
+        </group>
+
+        {/* Rear Drop-Side Tailgate */}
+        <group position={[length + 0.025, 0.32, width / 2]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.04, 0.64, width + 0.08]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.35} metalness={0.5} />
+          </mesh>
+          {/* 3 Horizontal Slats on Tailgate */}
+          {[-0.18, 0, 0.18].map((yRib, idx) => (
+            <mesh key={`rib-tg-${idx}`} position={[0.022, yRib, 0]}>
+              <boxGeometry args={[0.01, 0.03, width + 0.06]} />
+              <meshStandardMaterial color="#64748b" roughness={0.5} metalness={0.6} />
+            </mesh>
+          ))}
+          {/* Corner Hinges & Toggle Latches */}
+          {[-width * 0.45, width * 0.45].map((zHinge, idx) => (
+            <mesh key={`hinge-${idx}`} position={[0.025, -0.28, zHinge]}>
+              <boxGeometry args={[0.02, 0.08, 0.06]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.6} metalness={0.8} />
+            </mesh>
+          ))}
+        </group>
+      </group>
 
       {/* 5. Rear Bumper with Hazard Striping & Indonesian License Plate */}
       <group position={[length + 0.06, -0.15, width / 2]}>
@@ -452,6 +501,55 @@ export const ProceduralTruckModel: React.FC<ProceduralTruckModelProps> = ({
         <boxGeometry args={[length * 1.35, 0.26, 0.12]} />
         <meshStandardMaterial color="#0f172a" roughness={0.6} metalness={0.75} />
       </mesh>
+
+      {/* 11. Underrun Protection Side Guards with Red/White Reflectors (Matching Reference) */}
+      <group>
+        {/* Left Underrun Guard */}
+        <group position={[length * 0.42, -0.32, -0.06]}>
+          <mesh castShadow>
+            <boxGeometry args={[length * 0.65, 0.08, 0.04]} />
+            <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.7} />
+          </mesh>
+          <mesh position={[0, -0.12, 0]} castShadow>
+            <boxGeometry args={[length * 0.65, 0.08, 0.04]} />
+            <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.7} />
+          </mesh>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <mesh key={`refl-under-l-${i}`} position={[-length * 0.28 + i * 0.85, 0, -0.022]}>
+              <planeGeometry args={[0.38, 0.06]} />
+              <meshStandardMaterial
+                color={i % 2 === 0 ? '#ef4444' : '#ffffff'}
+                emissive={i % 2 === 0 ? '#b91c1c' : '#cbd5e1'}
+                emissiveIntensity={0.3}
+                roughness={0.2}
+              />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Right Underrun Guard */}
+        <group position={[length * 0.42, -0.32, width + 0.06]}>
+          <mesh castShadow>
+            <boxGeometry args={[length * 0.65, 0.08, 0.04]} />
+            <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.7} />
+          </mesh>
+          <mesh position={[0, -0.12, 0]} castShadow>
+            <boxGeometry args={[length * 0.65, 0.08, 0.04]} />
+            <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.7} />
+          </mesh>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <mesh key={`refl-under-r-${i}`} position={[-length * 0.28 + i * 0.85, 0, 0.022]} rotation={[0, Math.PI, 0]}>
+              <planeGeometry args={[0.38, 0.06]} />
+              <meshStandardMaterial
+                color={i % 2 === 0 ? '#ef4444' : '#ffffff'}
+                emissive={i % 2 === 0 ? '#b91c1c' : '#cbd5e1'}
+                emissiveIntensity={0.3}
+                roughness={0.2}
+              />
+            </mesh>
+          ))}
+        </group>
+      </group>
     </group>
   );
 };

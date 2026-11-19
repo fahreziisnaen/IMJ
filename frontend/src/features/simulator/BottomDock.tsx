@@ -136,13 +136,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     <div className="h-24 bg-imj-panel/95 border-t border-imj-border px-4 py-2 flex items-center justify-between gap-4 shrink-0 z-20 select-none">
       {/* 1. Truck Information Card with Selector Dropdown */}
       <div className="relative flex-1 max-w-sm bg-[#131d31]/90 rounded-lg p-2.5 border border-slate-800/80 flex items-center gap-3">
-        <div className="w-16 h-14 bg-[#0a101d] rounded-md border border-slate-800 flex items-center justify-center overflow-hidden shrink-0">
-          <div className="flex flex-col items-center">
-            <TruckIcon className="w-8 h-8 text-amber-400" />
-            <span className="text-[9px] text-cyan-400 font-mono">
-              {(bedLengthMm / 1000).toFixed(0)}m Bed
-            </span>
-          </div>
+        <div className="w-20 h-14 bg-[#0a101d] rounded-md border border-slate-800 flex items-center justify-center overflow-hidden shrink-0 p-0.5">
+          <img
+            src="/assets/trucks/custom_tronton.png"
+            alt="Truck Configuration"
+            className="w-full h-full object-cover rounded"
+          />
         </div>
 
         <div className="min-w-0 flex-1">
@@ -306,11 +305,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       <div className="flex items-center gap-2 shrink-0">
         <button
           onClick={() => {
-            const count = placedItems.length;
-            if (count === 0) return;
-            if (window.confirm(`Kosongkan bak truk? Seluruh ${count} batang muatan akan dihapus kembali ke 0.`)) {
-              usePlacementStore.getState().clearAll();
-            }
+            usePlacementStore.getState().clearAll();
           }}
           disabled={placedItems.length === 0}
           title="Kosongkan seluruh batang baja di atas bak truk kembali ke 0"

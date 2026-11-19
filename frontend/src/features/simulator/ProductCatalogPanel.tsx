@@ -12,57 +12,39 @@ interface ProductCatalogPanelProps {
   onInspectProduct?: (product: Product) => void;
 }
 
-const ProfileThumbnail: React.FC<{ type: ProfileType }> = ({ type }) => {
-  switch (type) {
-    case 'RHS':
-    case 'SHS':
-      return (
-        <svg viewBox="0 0 54 44" className="w-12 h-10 shrink-0">
-          <polygon points="12,14 36,4 46,9 22,19" fill="#94a3b8" />
-          <polygon points="12,14 22,19 22,38 12,33" fill="#cbd5e1" />
-          <polygon points="22,19 46,9 46,28 22,38" fill="#64748b" />
-          <polygon points="15,18 20,20.5 20,33 15,30.5" fill="#1e293b" />
-          <polygon points="20,20.5 42,11.5 42,24 20,33" fill="#0f172a" />
-        </svg>
-      );
-    case 'WF':
-    case 'I_BEAM':
-      return (
-        <svg viewBox="0 0 54 44" className="w-12 h-10 shrink-0">
-          <polygon points="8,10 32,2 44,7 20,15" fill="#94a3b8" />
-          <polygon points="13,15 15,15 15,30 13,30" fill="#cbd5e1" />
-          <polygon points="15,15 39,7 39,22 15,30" fill="#64748b" />
-          <polygon points="8,30 32,22 44,27 20,35" fill="#475569" />
-          <polygon points="8,30 20,35 20,38 8,33" fill="#94a3b8" />
-        </svg>
-      );
-    case 'ANGLE':
-      return (
-        <svg viewBox="0 0 54 44" className="w-12 h-10 shrink-0">
-          <polygon points="10,8 14,6 14,32 10,34" fill="#cbd5e1" />
-          <polygon points="14,6 38,1 38,27 14,32" fill="#64748b" />
-          <polygon points="10,34 26,38 50,30 34,26" fill="#94a3b8" />
-        </svg>
-      );
-    case 'FLAT_BAR':
-      return (
-        <svg viewBox="0 0 54 44" className="w-12 h-10 shrink-0">
-          <polygon points="6,18 36,8 48,12 18,22" fill="#cbd5e1" />
-          <polygon points="6,18 18,22 18,28 6,24" fill="#94a3b8" />
-          <polygon points="18,22 48,12 48,18 18,28" fill="#64748b" />
-        </svg>
-      );
-    case 'ROUND_BAR':
-      return (
-        <svg viewBox="0 0 54 44" className="w-12 h-10 shrink-0">
-          <ellipse cx="14" cy="24" rx="8" ry="12" fill="#cbd5e1" />
-          <path d="M14,12 L40,5 C44,5 48,8 48,17 C48,26 44,29 40,29 L14,36 Z" fill="#64748b" />
-          <ellipse cx="40" cy="17" rx="6" ry="12" fill="#94a3b8" />
-        </svg>
-      );
-    default:
-      return <Layers className="w-8 h-8 text-cyan-400" />;
+const PRODUCT_THUMBNAILS: Record<string, string> = {
+  'RHS-505023': '/assets/products/rhs50.png',
+  'RHS-757523': '/assets/products/rhs75.png',
+  'WF-1507557': '/assets/products/wf150.png',
+  'WF-200100558': '/assets/products/wf150.png',
+  'ANG-40404': '/assets/products/angle40.png',
+  'FB-506': '/assets/products/flatbar.png',
+  'RB-16': '/assets/products/roundbar.png',
+};
+
+const TYPE_THUMBNAILS: Record<string, string> = {
+  RHS: '/assets/products/rhs50.png',
+  SHS: '/assets/products/rhs50.png',
+  WF: '/assets/products/wf150.png',
+  I_BEAM: '/assets/products/wf150.png',
+  ANGLE: '/assets/products/angle40.png',
+  FLAT_BAR: '/assets/products/flatbar.png',
+  SQUARE_BAR: '/assets/products/flatbar.png',
+  ROUND_BAR: '/assets/products/roundbar.png',
+};
+
+const ProfileThumbnail: React.FC<{ sku?: string; type: ProfileType }> = ({ sku, type }) => {
+  const imgSrc = (sku && PRODUCT_THUMBNAILS[sku]) || TYPE_THUMBNAILS[type];
+  if (imgSrc) {
+    return (
+      <img
+        src={imgSrc}
+        alt={sku || type}
+        className="w-14 h-9 object-contain shrink-0 rounded"
+      />
+    );
   }
+  return <Layers className="w-8 h-8 text-cyan-400" />;
 };
 
 export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
@@ -175,7 +157,7 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
                 <div className="flex items-center gap-2.5">
                   {/* 3D Profile Isometric Thumbnail */}
                   <div className="bg-[#0b1220] p-1 rounded-md border border-slate-800 flex items-center justify-center shrink-0">
-                    <ProfileThumbnail type={product.profile_type} />
+                    <ProfileThumbnail sku={product.sku} type={product.profile_type} />
                   </div>
 
                   {/* Product Specs */}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useMutation } from '@tanstack/react-query';
 import { NavigationTab, Product, Truck } from '../types';
 import { getHealthStatus, getTrucks, getProducts, createProduct, createLoadingSession, replaceLoadingSessionItems, solveOptimization } from '../services/api';
@@ -52,7 +52,9 @@ const MainLayout: React.FC = () => {
     return typeof window !== 'undefined' && window.location.search.includes('openOptimize=true');
   });
 
-  const { loadInitialDemoItems, placedItems } = usePlacementStore();
+  const hasInitializedDemoRef = useRef(false);
+  const previousTruckIdRef = useRef<string | null>(null);
+  const { loadInitialDemoItems, placedItems, clearAll } = usePlacementStore();
 
   // Sync hash changes
   useEffect(() => {
@@ -98,12 +100,18 @@ const MainLayout: React.FC = () => {
     }
   }, [trucks, activeTruck]);
 
-  // Load initial demo load once products and truck are ready
+  // Load initial demo load once on application startup
   useEffect(() => {
-    if (products.length > 0 && activeTruck && placedItems.length === 0) {
+    if (typeof window !== 'undefined' && window.location.search.includes('testReset=true')) {
+      hasInitializedDemoRef.current = true;
+      clearAll();
+      return;
+    }
+    if (!hasInitializedDemoRef.current && products.length > 0 && activeTruck) {
+      hasInitializedDemoRef.current = true;
       loadInitialDemoItems(products, activeTruck);
     }
-  }, [products, activeTruck, placedItems.length, loadInitialDemoItems]);
+  }, [products, activeTruck, loadInitialDemoItems, clearAll]);
 
   // Handle URL-triggered 3D optimization preview
   useEffect(() => {
@@ -139,6 +147,33 @@ const MainLayout: React.FC = () => {
     }
   }, [products, activeTruck]);
 
+  // Watch for truck changes: when the user switches truck, clear cargo so the new truck starts empty
+  useEffect(() => {
+    if (activeTruck) {
+      if (previousTruckIdRef.current !== null && previousTruckIdRef.current !== activeTruck.id) {
+        clearAll();
+      }
+      previousTruckIdRef.current = activeTruck.id;
+    }
+  }, [activeTruck, clearAll]);
+
+  // Handle URL-triggered reset for automated verification
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('testReset=true')) {
+      clearAll();
+    }
+  }, [clearAll]);
+
+  // Handle URL-triggered truck switch for automated verification
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('testSwitchTruck=true') && trucks.length > 1) {
+      const timer = setTimeout(() => {
+        handleSelectActiveTruck(trucks[1]);
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [trucks]);
+
   // Mutation to add product from simulator modal
   const addProductMutation = useMutation({
     mutationFn: (data: Partial<Product>) => createProduct(data),
@@ -153,6 +188,9 @@ const MainLayout: React.FC = () => {
   };
 
   const handleSelectActiveTruck = (truck: Truck) => {
+    if (activeTruck && activeTruck.id !== truck.id) {
+      clearAll();
+    }
     setActiveTruck(truck);
   };
 

@@ -115,6 +115,19 @@ export const PlacementInteractionLayer: React.FC<PlacementInteractionLayerProps>
         const posZ = item.position_y_mm / 1000 - widthM / 2;
         const posY = item.position_z_mm / 1000;
 
+        const itemL = item.product_snapshot.length_mm / 1000;
+        const itemW = (Number(item.product_snapshot.profile_parameters?.width_mm) || 50) / 1000;
+        const itemH = (Number(item.product_snapshot.profile_parameters?.height_mm) || Number(item.product_snapshot.profile_parameters?.depth_mm) || 50) / 1000;
+
+        // Realistic Gunmetal Structural Steel Metallic Finish (Matching Reference)
+        const isHollow = item.product_snapshot.profile_type === 'RHS' || item.product_snapshot.profile_type === 'SHS';
+        const isBeam = item.product_snapshot.profile_type === 'WF' || item.product_snapshot.profile_type === 'I_BEAM';
+        const steelColor = isHollow 
+          ? '#233044' 
+          : isBeam 
+          ? '#283b52' 
+          : item.product_snapshot.display_color || '#334155';
+
         return (
           <group
             key={item.id}
@@ -126,31 +139,92 @@ export const PlacementInteractionLayer: React.FC<PlacementInteractionLayerProps>
               selectItem(item.id, e.shiftKey);
             }}
           >
-            {/* Main Product Mesh */}
+            {/* Main Product Mesh with Authentic Metallic PBR Shading */}
             <mesh geometry={geom} castShadow receiveShadow>
               <meshStandardMaterial
-                color={item.product_snapshot.display_color || '#3b82f6'}
-                roughness={isPreviewActive ? 0.2 : 0.4}
-                metalness={isPreviewActive ? 0.8 : 0.65}
+                color={steelColor}
+                roughness={0.25}
+                metalness={0.85}
                 emissive={isPreviewActive ? '#1e3a8a' : '#000000'}
                 emissiveIntensity={isPreviewActive ? 0.35 : 0.0}
               />
             </mesh>
 
-            {/* Selection Outline Box */}
+            {/* Glowing Holographic CAD Blueprint Selection Volume (Matching Reference) */}
             {isSelected && (
-              <lineSegments position={[0, 0, 0]}>
-                <edgesGeometry args={[new THREE.BoxGeometry(
-                  item.product_snapshot.length_mm / 1000,
-                  0.08,
-                  0.08
-                )]} />
-                <lineBasicMaterial color="#38bdf8" linewidth={2} />
-              </lineSegments>
+              <group position={[itemL / 2, itemH / 2, itemW / 2]}>
+                {/* Translucent Glowing Blue Fill */}
+                <mesh>
+                  <boxGeometry args={[itemL + 0.015, itemH + 0.015, itemW + 0.015]} />
+                  <meshStandardMaterial
+                    color="#00e5ff"
+                    emissive="#00e5ff"
+                    emissiveIntensity={0.7}
+                    transparent
+                    opacity={0.32}
+                    roughness={0.1}
+                  />
+                </mesh>
+                {/* High-Tech Glowing Wireframe Edges */}
+                <lineSegments>
+                  <edgesGeometry args={[new THREE.BoxGeometry(itemL + 0.015, itemH + 0.015, itemW + 0.015)]} />
+                  <lineBasicMaterial color="#00e5ff" linewidth={2.5} />
+                </lineSegments>
+              </group>
             )}
           </group>
         );
       })}
+
+      {/* Industrial Yellow Strapping Bands (Sabuk Pengikat Bundel Baja - Matching Reference) */}
+      {itemsToRender.length > 0 && (
+        <group>
+          {[1.8, 3.6, 5.4, 8.2, 10.2].map((xStrap, idx) => {
+            if (xStrap >= lengthM - 0.5) return null;
+            // Find items near this longitudinal position to calculate strap height
+            const itemsAtX = itemsToRender.filter((it) => {
+              const xStart = it.position_x_mm / 1000;
+              const xEnd = xStart + it.product_snapshot.length_mm / 1000;
+              return xStrap >= xStart && xStrap <= xEnd;
+            });
+            if (itemsAtX.length === 0) return null;
+
+            const maxZMm = Math.max(...itemsAtX.map((it) => {
+              const h = Number(it.product_snapshot.profile_parameters?.height_mm) || Number(it.product_snapshot.profile_parameters?.depth_mm) || 50;
+              return it.position_z_mm + h;
+            }));
+            const strapHeightM = maxZMm / 1000;
+            if (strapHeightM <= 0.05) return null;
+
+            const strapX = xStrap - lengthM / 2;
+
+            return (
+              <group key={`strap-${idx}`} position={[strapX, 0, 0]}>
+                {/* Horizontal Top Strap Band */}
+                <mesh position={[0, strapHeightM + 0.005, 0]} castShadow>
+                  <boxGeometry args={[0.045, 0.008, widthM - 0.06]} />
+                  <meshStandardMaterial color="#eab308" roughness={0.35} metalness={0.4} />
+                </mesh>
+                {/* Left Vertical Strap */}
+                <mesh position={[0, strapHeightM / 2, -widthM / 2 + 0.03]} castShadow>
+                  <boxGeometry args={[0.045, strapHeightM, 0.008]} />
+                  <meshStandardMaterial color="#eab308" roughness={0.35} metalness={0.4} />
+                </mesh>
+                {/* Right Vertical Strap */}
+                <mesh position={[0, strapHeightM / 2, widthM / 2 - 0.03]} castShadow>
+                  <boxGeometry args={[0.045, strapHeightM, 0.008]} />
+                  <meshStandardMaterial color="#eab308" roughness={0.35} metalness={0.4} />
+                </mesh>
+                {/* Chrome Tension Ratchet Buckle */}
+                <mesh position={[0, strapHeightM + 0.02, -widthM * 0.25]} castShadow>
+                  <boxGeometry args={[0.08, 0.03, 0.08]} />
+                  <meshStandardMaterial color="#e2e8f0" roughness={0.2} metalness={0.9} />
+                </mesh>
+              </group>
+            );
+          })}
+        </group>
+      )}
 
       {/* 3. Render Placement Ghost Preview */}
       {placementGhost && (
