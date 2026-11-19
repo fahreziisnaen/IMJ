@@ -8,7 +8,8 @@ import {
   Save, 
   FileText,
   Truck as TruckIcon,
-  ChevronDown
+  ChevronDown,
+  RotateCcw
 } from 'lucide-react';
 import { LoadingMode, Truck } from '../../types';
 import { usePlacementStore } from '../../stores/placementStore';
@@ -303,6 +304,22 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
       {/* 4. Action Buttons */}
       <div className="flex items-center gap-2 shrink-0">
+        <button
+          onClick={() => {
+            const count = placedItems.length;
+            if (count === 0) return;
+            if (window.confirm(`Kosongkan bak truk? Seluruh ${count} batang muatan akan dihapus kembali ke 0.`)) {
+              usePlacementStore.getState().clearAll();
+            }
+          }}
+          disabled={placedItems.length === 0}
+          title="Kosongkan seluruh batang baja di atas bak truk kembali ke 0"
+          className="bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 disabled:opacity-40 disabled:hover:bg-transparent font-semibold text-xs px-3.5 py-3 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer"
+        >
+          <RotateCcw className="w-4 h-4 text-rose-400" />
+          <span>Reset Muatan (0)</span>
+        </button>
+
         <button
           onClick={onSaveSession}
           className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-4 py-3 rounded-lg flex items-center gap-2 shadow-glow-green transition-all"

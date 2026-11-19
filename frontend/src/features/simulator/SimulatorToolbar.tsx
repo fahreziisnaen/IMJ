@@ -3,7 +3,8 @@ import {
   Undo2, 
   Redo2, 
   RotateCw, 
-  Copy, 
+  Copy,
+  RotateCcw, 
   Trash2, 
   Grid, 
   CheckCircle2, 
@@ -122,6 +123,22 @@ export const SimulatorToolbar: React.FC<SimulatorToolbarProps> = ({ truck }) => 
           className="p-1.5 rounded text-slate-300 hover:text-rose-400 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
         >
           <Trash2 className="w-4 h-4" />
+        </button>
+
+        {/* Reset All Placed Items to 0 */}
+        <button
+          onClick={() => {
+            const count = usePlacementStore.getState().placedItems.length;
+            if (count === 0) return;
+            if (window.confirm(`Kosongkan bak truk? Seluruh ${count} batang muatan akan dihapus kembali ke 0.`)) {
+              clearAll();
+            }
+          }}
+          title="Reset / Kosongkan Seluruh Muatan Bak Truk (Kembali ke 0)"
+          className="flex items-center gap-1 px-2 py-1 rounded bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/50 text-rose-300 text-xs font-semibold transition-colors cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5 text-rose-400" />
+          <span>Reset (0)</span>
         </button>
 
         <div className="h-5 w-[1px] bg-slate-800 mx-1"></div>
