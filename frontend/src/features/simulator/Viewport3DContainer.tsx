@@ -2,12 +2,13 @@ import React, { useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import * as THREE from 'three';
-import { Camera, Maximize2, Sliders, Eye, Target, Sparkles, Check, X } from 'lucide-react';
+import { Camera, Maximize2, Sliders, Eye, Target, Sparkles, Check, X, Building2 } from 'lucide-react';
 import { Truck, Product } from '../../types';
 import { ProceduralTruckModel } from '../../engine/truck/ProceduralTruckModel';
 import { DimensionAnnotations } from '../../engine/measurement/DimensionAnnotations';
 import { PlacementInteractionLayer } from '../../engine/placement/PlacementInteractionLayer';
 import { CenterOfGravityMarker } from '../../engine/scene/CenterOfGravityMarker';
+import { IndustrialWarehouseEnvironment } from '../../engine/scene/IndustrialWarehouseEnvironment';
 import { SimulatorToolbar } from './SimulatorToolbar';
 import { usePlacementStore } from '../../stores/placementStore';
 
@@ -26,6 +27,7 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
   const [showGrid, setShowGrid] = useState(true);
   const [showDimensions, setShowDimensions] = useState(true);
   const [showCoG, setShowCoG] = useState(false);
+  const [showFactoryEnv, setShowFactoryEnv] = useState(true);
   const controlsRef = useRef<any>(null);
   const { activeTool, previewItems, optimizationResult, applyPreview, discardPreview } = usePlacementStore();
 
@@ -162,6 +164,18 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
           <Eye className="w-4 h-4" />
         </button>
         <button
+          onClick={() => setShowFactoryEnv(!showFactoryEnv)}
+          title="Tampilkan / Sembunyikan Lingkungan Pabrik 3D"
+          className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-all ${
+            showFactoryEnv
+              ? 'bg-blue-600/30 text-cyan-300 border border-cyan-500/50 shadow-sm'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+          }`}
+        >
+          <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+          <span className="hidden sm:inline font-mono">Pabrik 3D: {showFactoryEnv ? 'ON' : 'OFF'}</span>
+        </button>
+        <button
           onClick={() => setShowCoG(!showCoG)}
           title="Tampilkan / Sembunyikan Titik Berat (CoG) 3D"
           className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-all ${
@@ -232,35 +246,41 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
         camera={{ position: [11, 8, 12], fov: 42 }}
         className="w-full h-full"
       >
-        <color attach="background" args={['#0a0e1a']} />
+        <color attach="background" args={['#080c16']} />
         
-        {/* Lighting */}
-        <ambientLight intensity={0.65} />
-        <directionalLight
-          position={[15, 20, 10]}
-          intensity={1.5}
-          castShadow
-          shadow-mapSize-width={2048}
-          shadow-mapSize-height={2048}
-          shadow-bias={-0.0001}
-        />
-        <directionalLight position={[-12, 14, -10]} intensity={0.5} />
-        <pointLight position={[0, 8, 0]} intensity={0.7} color="#38bdf8" />
+        {/* Authentic Industrial Warehouse Environment (Factory Columns, Overhead Gantry Crane, Storage Racks, PBR Floor) */}
+        <IndustrialWarehouseEnvironment enabled={showFactoryEnv} />
 
-        {/* Industrial Ground Grid */}
-        {showGrid && (
-          <Grid
-            position={[0, -0.01, 0]}
-            args={[32, 32]}
-            cellSize={0.5}
-            cellThickness={0.8}
-            cellColor="#1e293b"
-            sectionSize={2.0}
-            sectionThickness={1.5}
-            sectionColor="#334155"
-            fadeDistance={28}
-            fadeStrength={1.5}
-          />
+        {/* Fallback Lighting & Grid when factory environment is turned off */}
+        {!showFactoryEnv && (
+          <>
+            <ambientLight intensity={0.65} />
+            <directionalLight
+              position={[15, 20, 10]}
+              intensity={1.5}
+              castShadow
+              shadow-mapSize-width={2048}
+              shadow-mapSize-height={2048}
+              shadow-bias={-0.0001}
+            />
+            <directionalLight position={[-12, 14, -10]} intensity={0.5} />
+            <pointLight position={[0, 8, 0]} intensity={0.7} color="#38bdf8" />
+
+            {showGrid && (
+              <Grid
+                position={[0, -0.01, 0]}
+                args={[32, 32]}
+                cellSize={0.5}
+                cellThickness={0.8}
+                cellColor="#1e293b"
+                sectionSize={2.0}
+                sectionThickness={1.5}
+                sectionColor="#334155"
+                fadeDistance={28}
+                fadeStrength={1.5}
+              />
+            )}
+          </>
         )}
 
         {/* Procedural Custom Truck */}
