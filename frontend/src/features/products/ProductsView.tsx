@@ -66,13 +66,13 @@ export const ProductsView: React.FC = () => {
   return (
     <div className="flex-1 bg-imj-bg flex flex-col min-h-0 overflow-hidden select-none p-6">
       {/* View Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-imj-border">
+      <div className="flex items-center justify-between pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2">
-            <Layers className="w-6 h-6 text-cyan-400" />
-            <h1 className="text-xl font-bold text-white tracking-wide">Steel Products Master Management</h1>
+            <Layers className="w-6 h-6 text-blue-600" />
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Steel Products Master Management</h1>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Authoritative product profiles, cross-section dimensions, lengths, unit weights, and inventory.
           </p>
         </div>
@@ -82,7 +82,7 @@ export const ProductsView: React.FC = () => {
             setProductToEdit(null);
             setIsModalOpen(true);
           }}
-          className="bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs px-4 py-2.5 rounded-lg flex items-center gap-2 shadow-glow-blue transition-all"
+          className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-glow-blue transition-all"
         >
           <Plus className="w-4 h-4" />
           <span>Add Steel Product</span>
@@ -98,19 +98,19 @@ export const ProductsView: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by SKU or product name..."
-            className="w-full bg-[#111927] border border-slate-700/80 rounded-lg py-2 pl-9 pr-4 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            className="w-full bg-white border border-slate-200 rounded-xl py-2 pl-9 pr-4 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-sm"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto">
+        <div className="flex items-center gap-1.5 overflow-x-auto bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
           {filterTabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 activeFilter === tab.id
-                  ? 'bg-blue-600 text-white font-semibold shadow-sm'
-                  : 'bg-[#141e33] text-slate-400 hover:text-slate-200 hover:bg-[#1b2742]'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
               {tab.label}
@@ -120,10 +120,10 @@ export const ProductsView: React.FC = () => {
       </div>
 
       {/* Products Data Table */}
-      <div className="flex-1 overflow-auto bg-[#111827] border border-slate-800 rounded-xl shadow-lg">
+      <div className="flex-1 overflow-auto bg-white border border-slate-200/80 rounded-2xl shadow-glass">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="bg-[#141e33] text-slate-400 border-b border-slate-800 uppercase font-semibold text-[11px] tracking-wider sticky top-0 z-10">
+            <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 uppercase font-semibold text-[11px] tracking-wider sticky top-0 z-10">
               <th className="py-3 px-4">SKU / Code</th>
               <th className="py-3 px-4">Product Name</th>
               <th className="py-3 px-4">Category</th>
@@ -135,39 +135,39 @@ export const ProductsView: React.FC = () => {
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/80 text-slate-200">
+          <tbody className="divide-y divide-slate-100 text-slate-700">
             {isLoading ? (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-slate-500">
+                <td colSpan={9} className="py-8 text-center text-slate-400">
                   Loading steel products...
                 </td>
               </tr>
             ) : products.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-slate-500">
+                <td colSpan={9} className="py-8 text-center text-slate-400">
                   No steel products found matching the criteria.
                 </td>
               </tr>
             ) : (
               products.map((product) => (
-                <tr key={product.id} className="hover:bg-[#15223a] transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-cyan-400">{product.sku}</td>
-                  <td className="py-3 px-4 font-semibold text-white">{product.name}</td>
+                <tr key={product.id} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="py-3 px-4 font-mono font-bold text-blue-600">{product.sku}</td>
+                  <td className="py-3 px-4 font-semibold text-slate-900">{product.name}</td>
                   <td className="py-3 px-4">
-                    <span className="bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[10px] font-mono border border-slate-700">
+                    <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md text-[10px] font-mono border border-slate-200">
                       {product.profile_type}
                     </span>
                   </td>
                   <td className="py-3 px-4 font-mono">{product.length_mm.toLocaleString()} mm</td>
                   <td className="py-3 px-4 font-mono">{product.weight_per_piece_kg} kg</td>
                   <td className="py-3 px-4">
-                    <span className="font-mono font-bold text-emerald-400">{product.stock_qty} pcs</span>
+                    <span className="font-mono font-bold text-emerald-600">{product.stock_qty} pcs</span>
                   </td>
-                  <td className="py-3 px-4 text-slate-400">{product.material_grade || '-'}</td>
+                  <td className="py-3 px-4 text-slate-500">{product.material_grade || '-'}</td>
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-2">
                       <span
-                        className="w-4 h-4 rounded-full border border-slate-700 shrink-0"
+                        className="w-4 h-4 rounded-full border border-slate-300 shrink-0"
                         style={{ backgroundColor: product.display_color || '#3b82f6' }}
                       />
                     </div>
@@ -179,14 +179,14 @@ export const ProductsView: React.FC = () => {
                           setProductToEdit(product);
                           setIsModalOpen(true);
                         }}
-                        className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors"
                         title="Edit product"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDeleteProduct(product)}
-                        className="p-1.5 rounded hover:bg-rose-950/50 text-slate-400 hover:text-rose-400 transition-colors"
+                        className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors"
                         title="Delete product"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

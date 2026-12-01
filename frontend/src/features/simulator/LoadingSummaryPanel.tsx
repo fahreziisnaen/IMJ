@@ -1,7 +1,16 @@
-import React, { useMemo } from 'react';
-import { CheckCircle2, Box, Layers, Weight, AlertCircle, Compass } from 'lucide-react';
-import { Truck } from '../../types';
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  AlertCircle,
+  Box,
+  Layers,
+  Weight,
+  Compass,
+  ChevronRight,
+  ChevronLeft,
+} from 'lucide-react';
 import { usePlacementStore } from '../../stores/placementStore';
+import { Truck } from '../../types';
 import { computeItemBounds } from '../../engine/collision/collisionEngine';
 
 interface LoadingSummaryPanelProps {
@@ -9,7 +18,9 @@ interface LoadingSummaryPanelProps {
 }
 
 export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck }) => {
-  const { placedItems, previewItems, optimizationResult } = usePlacementStore();
+  const { placedItems, previewItems } = usePlacementStore();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
   const isPreview = !!previewItems;
   const activeItems = previewItems || placedItems;
 
@@ -17,14 +28,7 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
   const bedLengthMm = truck?.bed_length_mm || 12000;
   const bedWidthMm = truck?.bed_width_mm || 2400;
   const bedHeightMm = truck?.usable_loading_height_mm || 2600;
-
-  const bedLengthM = bedLengthMm / 1000;
-  const bedWidthM = bedWidthMm / 1000;
-  const bedHeightM = bedHeightMm / 1000;
-  const totalEnvelopeVolumeM3 = Number((bedLengthM * bedWidthM * bedHeightM).toFixed(1));
-
-  // 1. Authoritative Calculations from actual placed items
-  const totalPieces = activeItems.length;
+  const totalEnvelopeVolumeM3 = (bedLengthMm * bedWidthMm * bedHeightMm) / 1e9;
 
   const { totalWeightKg, cogMetrics } = useMemo(() => {
     let weightSum = 0;
@@ -69,28 +73,27 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
     };
   }, [activeItems, bedLengthMm, bedWidthMm]);
 
-  const remainingPayloadKg = Math.max(0, maxPayloadKg - totalWeightKg);
   const payloadUtilizationPct = Math.min(100, (totalWeightKg / maxPayloadKg) * 100);
+  const remainingPayloadKg = maxPayloadKg - totalWeightKg;
+  const totalPieces = activeItems.reduce((sum, it) => sum + it.quantity, 0);
 
-  // Volume occupied by pieces (in m3)
   const loadedVolumeM3 = useMemo(() => {
     let volM3 = 0;
     for (const item of activeItems) {
       const p = item.product_snapshot;
-      const lengthM = p.length_mm / 1000;
-      let areaM2 = 0.05 * 0.05;
       const params = p.profile_parameters || {};
-
+      const lengthM = p.length_mm / 1000;
+      let areaM2 = 0.0025;
       if (p.profile_type === 'RHS' || p.profile_type === 'SHS') {
         const w = Number(params.width_mm || 50) / 1000;
         const h = Number(params.height_mm || params.width_mm || 50) / 1000;
         areaM2 = w * h;
-      } else if (p.profile_type === 'WF' || p.profile_type === 'I_BEAM' || p.profile_type === 'CHANNEL') {
-        const w = Number(params.width_mm || params.flange_width_mm || 75) / 1000;
+      } else if (p.profile_type === 'WF' || p.profile_type === 'I_BEAM') {
+        const w = Number(params.width_mm || 75) / 1000;
         const d = Number(params.depth_mm || 150) / 1000;
         areaM2 = w * d;
       } else if (p.profile_type === 'ROUND_BAR') {
-        const r = (Number(params.diameter_mm || 16) / 2) / 1000;
+        const r = Number(params.diameter_mm || 16) / 2 / 1000;
         areaM2 = Math.PI * r * r;
       } else {
         const w = Number(params.width_mm || 50) / 1000;
@@ -102,41 +105,32 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
     return Number(volM3.toFixed(1));
   }, [activeItems]);
 
-  // Defined envelope volume utilization metric
   const volumeUtilizationPct = Math.min(
     100,
     Number(((loadedVolumeM3 / (totalEnvelopeVolumeM3 || 72)) * 100).toFixed(1))
   );
 
-  // Unique product types
-  const productTypesCount = useMemo(() => {
-    const set = new Set(activeItems.map((it) => it.product_snapshot.sku));
-    return set.size;
-  }, [activeItems]);
+  const productTypesCount = useMemo(
+    () => new Set(activeItems.map((it) => it.product_snapshot.sku)).size,
+    [activeItems]
+  );
 
-  // Maximum layers detected from position Z
   const layersCount = useMemo(() => {
     if (activeItems.length === 0) return 0;
-    const zPositions = activeItems.map((it) => it.position_z_mm);
-    const uniqueZ = new Set(zPositions);
-    return Math.max(1, uniqueZ.size);
+    return Math.max(1, new Set(activeItems.map((it) => it.position_z_mm)).size);
   }, [activeItems]);
 
-  // Product breakdown calculation
   const breakdown = useMemo(() => {
     const counts: Record<string, { product: any; count: number }> = {};
     for (const item of activeItems) {
       const sku = item.product_snapshot.sku;
-      if (!counts[sku]) {
-        counts[sku] = { product: item.product_snapshot, count: 0 };
-      }
+      if (!counts[sku]) counts[sku] = { product: item.product_snapshot, count: 0 };
       counts[sku].count += item.quantity;
     }
-
     return Object.values(counts)
       .map(({ product, count }) => ({
         name: product.name,
-        color: product.display_color || '#3b82f6',
+        color: product.display_color || '#2563eb',
         count,
         percentage: totalPieces > 0 ? Number(((count / totalPieces) * 100).toFixed(1)) : 0,
       }))
@@ -144,211 +138,227 @@ export const LoadingSummaryPanel: React.FC<LoadingSummaryPanelProps> = ({ truck 
   }, [activeItems, totalPieces]);
 
   const isValid = totalWeightKg <= maxPayloadKg;
-
-  // SVG circular gauge calculation
-  const radius = 38;
+  const radius = 34;
   const circumference = 2 * Math.PI * radius;
   const displayPercentage = volumeUtilizationPct > 0 ? volumeUtilizationPct : Number(payloadUtilizationPct.toFixed(1));
   const strokeDashoffset = circumference - (displayPercentage / 100) * circumference;
 
+  if (isCollapsed) {
+    return (
+      <button
+        onClick={() => setIsCollapsed(false)}
+        title="Open Loading Inspector"
+        className="absolute top-3 right-3 z-20 bg-white/90 backdrop-blur-xl border border-white/90 shadow-glass rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-slate-800 hover:bg-white transition-all"
+      >
+        <ChevronLeft className="w-3.5 h-3.5 text-slate-400" />
+        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+        <span>{totalPieces} pcs • {totalWeightKg.toLocaleString()} kg</span>
+      </button>
+    );
+  }
+
   return (
-    <aside className="w-80 bg-imj-panel/95 border-l border-imj-border flex flex-col shrink-0 select-none z-20 overflow-hidden">
-      {/* Header */}
-      <div className="p-3 border-b border-imj-border flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <h2 className="text-sm font-semibold text-white tracking-wide">Loading Summary</h2>
+    <aside className="absolute top-3 right-3 bottom-24 w-80 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-2xl shadow-glass flex flex-col shrink-0 select-none z-20 overflow-hidden">
+      {/* WareTrack-style Vehicle / Dispatch Header */}
+      <div className="p-3.5 border-b border-slate-200/70">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/assets/trucks/custom_tronton.png"
+              alt="Fleet"
+              className="w-11 h-9 object-cover rounded-lg border border-slate-200 bg-slate-900 shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
+                IMJ FLEET • {truck?.code || 'TRK-01'}
+              </div>
+              <div className="text-xs font-extrabold text-slate-900 truncate">
+                {truck?.name || 'Custom Truck (Tronton 12m)'}
+              </div>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setIsCollapsed(true)}
+            title="Minimize Inspector"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
-        {isPreview ? (
-          <span className="text-[10px] text-amber-300 font-mono bg-amber-950/60 px-2 py-0.5 rounded border border-amber-500/60 animate-pulse">
-            3D Preview Mode
+
+        {/* Status Pill & Load Progress Bar */}
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          {isPreview ? (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+              3D Preview Mode
+            </span>
+          ) : isValid ? (
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+              <CheckCircle2 className="w-3 h-3" />
+              Valid Loading
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">
+              <AlertCircle className="w-3 h-3" />
+              Overload Exceeded
+            </span>
+          )}
+          <span className="text-[11px] font-mono font-bold text-slate-600">
+            {payloadUtilizationPct.toFixed(1)}% payload
           </span>
-        ) : (
-          <span className="text-[10px] text-cyan-400 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">
-            Live Placements
-          </span>
-        )}
+        </div>
+
+        <div className="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden mt-2">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              isValid ? 'bg-emerald-500' : 'bg-rose-500'
+            }`}
+            style={{ width: `${Math.min(100, payloadUtilizationPct)}%` }}
+          />
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-4">
-        {/* Main Utilization Gauge Card */}
-        <div className="bg-[#131d31]/90 rounded-lg p-3.5 border border-slate-800/90 shadow-sm">
-          <div className="flex items-center gap-3">
-            {/* SVG Circular Progress Ring */}
-            <div className="relative w-24 h-24 flex items-center justify-center shrink-0">
-              <svg className="w-full h-full transform -rotate-90">
-                <circle
-                  cx="48"
-                  cy="48"
-                  r={radius}
-                  className="text-slate-800"
-                  strokeWidth="7"
-                  stroke="currentColor"
-                  fill="transparent"
-                />
-                <circle
-                  cx="48"
-                  cy="48"
-                  r={radius}
-                  className={`${isValid ? 'text-emerald-400' : 'text-rose-500'} transition-all duration-500 ease-out`}
-                  strokeWidth="7"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={strokeDashoffset}
-                  strokeLinecap="round"
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-bold font-mono text-white tracking-tight">
-                  {displayPercentage}%
-                </span>
-                <span className="text-[10px] text-slate-400 font-medium">Vol Util</span>
-              </div>
-            </div>
-
-            {/* Payload Utilization Summary */}
-            <div className="flex-1 space-y-1.5">
-              <div>
-                <span className="text-[10px] text-slate-400 font-medium block">Payload Util</span>
-                <span className="text-base font-bold font-mono text-cyan-400">
-                  {payloadUtilizationPct.toFixed(1)}%
-                </span>
-              </div>
-              <div>
-                <span className="text-[10px] text-slate-400 font-medium block">Total Weight</span>
-                <span className={`text-sm font-bold font-mono ${isValid ? 'text-white' : 'text-rose-400'}`}>
-                  {totalWeightKg.toLocaleString()}{' '}
-                  <span className="text-xs text-slate-400 font-normal">/ {maxPayloadKg.toLocaleString()} kg</span>
-                </span>
-              </div>
+      {/* Scrollable Telemetry Body */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        {/* Gauge Card */}
+        <div className="bg-slate-50/90 rounded-xl p-3 border border-slate-200/70 flex items-center gap-3">
+          <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
+            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
+              <circle
+                cx="40"
+                cy="40"
+                r={radius}
+                className="text-slate-200"
+                strokeWidth="7"
+                stroke="currentColor"
+                fill="transparent"
+              />
+              <circle
+                cx="40"
+                cy="40"
+                r={radius}
+                className={`${isValid ? 'text-emerald-500' : 'text-rose-500'} transition-all duration-500`}
+                strokeWidth="7"
+                strokeDasharray={circumference}
+                strokeDashoffset={strokeDashoffset}
+                strokeLinecap="round"
+                stroke="currentColor"
+                fill="transparent"
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-base font-extrabold font-mono text-slate-900 leading-none">
+                {displayPercentage}%
+              </span>
+              <span className="text-[9px] text-slate-500 font-semibold mt-0.5">Vol Util</span>
             </div>
           </div>
 
-          {/* Validation Status Badge */}
-          <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-center">
-            {isValid ? (
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-emerald-950/60 border border-emerald-500/40 rounded-full text-emerald-400 text-xs font-semibold shadow-glow-green">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Valid Loading</span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-rose-950/60 border border-rose-500/40 rounded-full text-rose-400 text-xs font-semibold">
-                <AlertCircle className="w-3.5 h-3.5" />
-                <span>Overload Payload Exceeded!</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Center of Gravity (CoG) Balance Section */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5 text-amber-400" />
-              <span>Center of Gravity (CoG)</span>
-            </h3>
-            <span className="text-[10px] text-amber-400 font-mono font-semibold">
-              {cogMetrics.longPct}% Long.
-            </span>
-          </div>
-
-          <div className="bg-[#131d31]/80 rounded-lg p-2.5 border border-slate-800/80 space-y-2 text-xs">
-            {/* Balance Bar: Front to Rear */}
+          <div className="flex-1 space-y-1.5 min-w-0">
             <div>
-              <div className="flex justify-between text-[10px] text-slate-400 mb-1">
-                <span>Front (0%)</span>
-                <span className="text-amber-300 font-mono font-bold">X: {cogMetrics.xMm} mm</span>
-                <span>Rear (100%)</span>
-              </div>
-              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden relative">
-                <div
-                  className="h-full bg-gradient-to-r from-blue-500 via-amber-400 to-rose-500 transition-all duration-300 rounded-full"
-                  style={{ width: `${Math.min(100, Math.max(0, cogMetrics.longPct))}%` }}
-                />
-                <div
-                  className="absolute top-0 bottom-0 w-1 bg-white shadow"
-                  style={{ left: `${Math.min(100, Math.max(0, cogMetrics.longPct))}%` }}
-                />
-              </div>
+              <span className="text-[10px] text-slate-500 font-medium block">Total Weight</span>
+              <span className={`text-sm font-extrabold font-mono ${isValid ? 'text-slate-900' : 'text-rose-600'}`}>
+                {totalWeightKg.toLocaleString()}
+                <span className="text-[11px] text-slate-500 font-normal"> / {maxPayloadKg.toLocaleString()} kg</span>
+              </span>
             </div>
-
-            {/* Lateral and Vertical CoG Details */}
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/60 text-[11px] font-mono">
-              <div className="text-slate-300">
-                Y (Lateral): <span className="text-cyan-400 font-semibold">{cogMetrics.yMm} mm</span> ({cogMetrics.latPct}%)
-              </div>
-              <div className="text-slate-300">
-                Z (Height): <span className="text-cyan-400 font-semibold">{cogMetrics.zMm} mm</span>
-              </div>
+            <div>
+              <span className="text-[10px] text-slate-500 font-medium block">Loaded Volume</span>
+              <span className="text-xs font-bold font-mono text-blue-600">
+                {loadedVolumeM3} / {totalEnvelopeVolumeM3.toFixed(1)} m³
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Details Section */}
-        <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Details</h3>
-          <div className="bg-[#131d31]/80 rounded-lg p-2.5 border border-slate-800/80 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-slate-300">
-                <Box className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Total Pieces</span>
-              </div>
-              <span className="font-bold text-white font-mono">{totalPieces} pcs</span>
-            </div>
+        {/* Center of Gravity (CoG) */}
+        <div className="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/70 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1">
+              <Compass className="w-3.5 h-3.5 text-amber-500" />
+              Center of Gravity (CoG)
+            </span>
+            <span className="text-[10px] font-mono font-bold text-blue-600">{cogMetrics.longPct}%</span>
+          </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-slate-300">
-                <Layers className="w-3.5 h-3.5 text-blue-400" />
-                <span>Product Types</span>
-              </div>
-              <span className="font-bold text-white font-mono">{productTypesCount}</span>
+          <div>
+            <div className="flex justify-between text-[9px] text-slate-500 mb-1">
+              <span>Front</span>
+              <span className="text-slate-800 font-mono font-bold">X: {cogMetrics.xMm} mm</span>
+              <span>Rear</span>
             </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-slate-300">
-                <Layers className="w-3.5 h-3.5 text-amber-400" />
-                <span>Layers</span>
-              </div>
-              <span className="font-bold text-white font-mono">{layersCount}</span>
+            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden relative">
+              <div
+                className="h-full bg-gradient-to-r from-blue-500 via-emerald-500 to-amber-500 rounded-full transition-all duration-300"
+                style={{ width: `${Math.min(100, Math.max(0, cogMetrics.longPct))}%` }}
+              />
+              <div
+                className="absolute top-0 bottom-0 w-1 bg-slate-900 rounded-full"
+                style={{ left: `${Math.min(98, Math.max(0, cogMetrics.longPct))}%` }}
+              />
             </div>
+          </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-slate-300">
-                <Weight className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Remaining Payload</span>
-              </div>
-              <span className="font-bold text-emerald-400 font-mono">{remainingPayloadKg.toLocaleString()} kg</span>
+          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/70 text-[10px] font-mono text-slate-600">
+            <div>
+              Lateral Y: <span className="text-slate-900 font-bold">{cogMetrics.yMm} mm</span>
+            </div>
+            <div>
+              Height Z: <span className="text-slate-900 font-bold">{cogMetrics.zMm} mm</span>
             </div>
           </div>
         </div>
 
-        {/* Product Breakdown Section */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Product Breakdown</h3>
-            <span className="text-[10px] text-slate-500 font-mono">{breakdown.length} items</span>
+        {/* Cargo Key-Value Specs */}
+        <div className="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/70 space-y-1.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500 flex items-center gap-1.5">
+              <Box className="w-3.5 h-3.5 text-blue-600" /> Total Pieces
+            </span>
+            <span className="font-bold text-slate-900 font-mono">{totalPieces} pcs</span>
           </div>
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500 flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-indigo-500" /> Product Types / Layers
+            </span>
+            <span className="font-bold text-slate-900 font-mono">{productTypesCount} / {layersCount}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500 flex items-center gap-1.5">
+              <Weight className="w-3.5 h-3.5 text-emerald-600" /> Remaining Payload
+            </span>
+            <span className="font-bold text-emerald-600 font-mono">{remainingPayloadKg.toLocaleString()} kg</span>
+          </div>
+        </div>
 
-          <div className="space-y-1.5 max-h-48 overflow-y-auto">
+        {/* Product Breakdown */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Product Breakdown</h3>
+            <span className="text-[10px] text-slate-400 font-mono">{breakdown.length} SKUs</span>
+          </div>
+          <div className="space-y-1 max-h-40 overflow-y-auto">
             {breakdown.length === 0 ? (
-              <div className="text-center py-4 text-xs text-slate-500 bg-[#131d31]/50 rounded-lg">
+              <div className="text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-xl border border-slate-200/60">
                 No steel pieces placed yet.
               </div>
             ) : (
               breakdown.map((item, idx) => (
                 <div
                   key={idx}
-                  className="bg-[#131d31]/80 rounded-lg p-2 border border-slate-800/80 flex items-center justify-between text-xs"
+                  className="bg-white rounded-xl p-2 border border-slate-200/80 flex items-center justify-between text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className="w-3 h-3 rounded-sm shrink-0 border border-slate-700"
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: item.color }}
                     />
-                    <span className="text-slate-200 truncate font-medium">{item.name}</span>
+                    <span className="text-slate-800 truncate font-semibold">{item.name}</span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-slate-300 font-mono">{item.count} pcs</span>
-                    <span className="text-slate-500 text-[11px] font-mono">{item.percentage}%</span>
+                  <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
+                    <span className="font-bold text-slate-900">{item.count}</span>
+                    <span className="text-slate-400">({item.percentage}%)</span>
                   </div>
                 </div>
               ))

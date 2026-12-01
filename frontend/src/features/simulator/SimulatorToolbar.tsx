@@ -1,17 +1,14 @@
 import React, { useEffect } from 'react';
-import { 
-  Undo2, 
-  Redo2, 
-  RotateCw, 
+import {
+  Undo2,
+  Redo2,
+  RotateCw,
   Copy,
-  RotateCcw, 
-  Trash2, 
-  Grid, 
-  CheckCircle2, 
+  RotateCcw,
+  Trash2,
+  Grid,
+  CheckCircle2,
   AlertCircle,
-  HelpCircle,
-  MousePointer,
-  PlusCircle
 } from 'lucide-react';
 import { usePlacementStore } from '../../stores/placementStore';
 import { Truck } from '../../types';
@@ -41,14 +38,11 @@ export const SimulatorToolbar: React.FC<SimulatorToolbarProps> = ({ truck }) => 
     setCandidateProduct,
   } = usePlacementStore();
 
-  // Keyboard shortcut listeners
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't capture when typing in inputs/modals
       if (['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) {
         return;
       }
-
       if (e.key === 'r' || e.key === 'R') {
         cycleRotation();
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -57,11 +51,7 @@ export const SimulatorToolbar: React.FC<SimulatorToolbarProps> = ({ truck }) => 
         setCandidateProduct(null);
         setActiveTool('select');
       } else if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
-        if (e.shiftKey) {
-          redo();
-        } else {
-          undo();
-        }
+        e.shiftKey ? redo() : undo();
       } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) {
         redo();
       }
@@ -72,15 +62,14 @@ export const SimulatorToolbar: React.FC<SimulatorToolbarProps> = ({ truck }) => 
   }, [cycleRotation, deleteSelected, undo, redo, setCandidateProduct, setActiveTool]);
 
   return (
-    <div className="absolute top-14 left-4 z-10 flex flex-col gap-2 pointer-events-none select-none">
-      {/* 1. Main Action Toolbar */}
-      <div className="flex items-center gap-1 bg-[#0f172a]/90 backdrop-blur-md p-1.5 rounded-lg border border-slate-800 shadow-xl pointer-events-auto">
-        {/* Undo / Redo */}
+    <div className="flex flex-col items-center gap-2 pointer-events-none select-none">
+      {/* Main Frosted Action Toolbar */}
+      <div className="flex items-center gap-1 bg-white/90 backdrop-blur-xl p-1.5 rounded-2xl border border-white/90 shadow-glass pointer-events-auto">
         <button
           onClick={undo}
           disabled={undoStack.length === 0}
           title="Undo (Ctrl+Z)"
-          className="p-1.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+          className="p-1.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 transition-colors"
         >
           <Undo2 className="w-4 h-4" />
         </button>
@@ -88,104 +77,94 @@ export const SimulatorToolbar: React.FC<SimulatorToolbarProps> = ({ truck }) => 
           onClick={redo}
           disabled={redoStack.length === 0}
           title="Redo (Ctrl+Y)"
-          className="p-1.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+          className="p-1.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 transition-colors"
         >
           <Redo2 className="w-4 h-4" />
         </button>
 
-        <div className="h-5 w-[1px] bg-slate-800 mx-1"></div>
+        <div className="h-4 w-[1px] bg-slate-200 mx-0.5" />
 
-        {/* Rotate 90 deg */}
         <button
           onClick={cycleRotation}
           title="Rotate 90° (Key: R)"
-          className="flex items-center gap-1 px-2 py-1 rounded bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 text-xs font-mono font-semibold transition-colors"
+          className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-100 text-slate-700 hover:text-slate-900 hover:bg-slate-200/80 text-xs font-mono font-bold transition-colors"
         >
-          <RotateCw className="w-3.5 h-3.5 text-cyan-400" />
+          <RotateCw className="w-3.5 h-3.5 text-blue-600" />
           <span>{rotation}</span>
         </button>
 
-        {/* Duplicate Selected */}
         <button
           onClick={() => duplicateSelected(truck)}
           disabled={selectedItemIds.length === 0}
           title="Duplicate selected item(s)"
-          className="p-1.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+          className="p-1.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 transition-colors"
         >
           <Copy className="w-4 h-4" />
         </button>
 
-        {/* Delete Selected */}
         <button
           onClick={deleteSelected}
           disabled={selectedItemIds.length === 0}
           title="Delete selected item(s) (Key: Delete)"
-          className="p-1.5 rounded text-slate-300 hover:text-rose-400 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+          className="p-1.5 rounded-xl text-slate-600 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-35 transition-colors"
         >
           <Trash2 className="w-4 h-4" />
         </button>
 
-        {/* Reset All Placed Items to 0 */}
         <button
-          onClick={() => {
-            clearAll();
-          }}
-          title="Reset / Kosongkan Seluruh Muatan Bak Truk (Kembali ke 0)"
-          className="flex items-center gap-1 px-2.5 py-1 rounded bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/50 text-rose-300 text-xs font-semibold transition-colors cursor-pointer"
+          onClick={() => clearAll()}
+          title="Reset / Kosongkan Muatan (0)"
+          className="flex items-center gap-1 px-2 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold transition-colors cursor-pointer"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-rose-400" />
+          <RotateCcw className="w-3.5 h-3.5" />
           <span>Reset (0)</span>
         </button>
 
-        <div className="h-5 w-[1px] bg-slate-800 mx-1"></div>
+        <div className="h-4 w-[1px] bg-slate-200 mx-0.5" />
 
-        {/* Snapping Grid Selector */}
-        <div className="flex items-center gap-1 text-[11px] text-slate-400 px-1">
-          <Grid className="w-3.5 h-3.5 text-slate-500" />
-          <span>Snap:</span>
+        <div className="flex items-center gap-1 text-[10px] text-slate-500 px-1">
+          <Grid className="w-3.5 h-3.5 text-slate-400" />
           {[10, 50, 100].map((gridVal) => (
             <button
               key={gridVal}
               onClick={() => setSnappingGridMm(gridVal)}
-              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold transition-colors ${
+              className={`px-1.5 py-0.5 rounded-lg font-mono font-bold transition-colors ${
                 snappingGridMm === gridVal
                   ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-slate-800/80 text-slate-400 hover:text-white'
+                  : 'bg-slate-100 text-slate-600 hover:text-slate-900'
               }`}
             >
-              {gridVal}mm
+              {gridVal}
             </button>
           ))}
         </div>
       </div>
 
-      {/* 2. Active Placement Mode Indicator & Validation Badge */}
+      {/* Placement Mode Floating Pill */}
       {activeTool === 'place' && candidateProduct && (
-        <div className="flex items-center gap-2 bg-[#0b1220]/95 backdrop-blur-md px-3 py-2 rounded-lg border border-cyan-500/50 shadow-xl pointer-events-auto">
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
-            </span>
-            <span className="text-xs font-bold text-white">Placing: {candidateProduct.name}</span>
-          </div>
+        <div className="flex items-center gap-2 bg-white/95 backdrop-blur-xl px-3.5 py-2 rounded-2xl border border-blue-300 shadow-glass pointer-events-auto">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600" />
+          </span>
+          <span className="text-xs font-bold text-slate-900">Placing: {candidateProduct.name}</span>
 
-          <div className="h-4 w-[1px] bg-slate-800 mx-1"></div>
+          <div className="h-4 w-[1px] bg-slate-200 mx-1" />
 
           {placementGhost ? (
             placementGhost.validation.is_valid ? (
-              <div className="flex items-center gap-1 text-emerald-400 text-xs font-semibold">
+              <div className="flex items-center gap-1 text-emerald-600 text-xs font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Ready to place (Click bed)</span>
+                <span>Click truck bed to place</span>
               </div>
             ) : (
-              <div className="flex items-center gap-1 text-rose-400 text-xs font-semibold">
+              <div className="flex items-center gap-1 text-rose-600 text-xs font-semibold">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate max-w-xs">{placementGhost.validation.reason}</span>
               </div>
             )
           ) : (
-            <span className="text-xs text-slate-400">Hover over truck bed</span>
+            <span className="text-xs text-slate-500">Hover over truck bed</span>
           )}
 
           <button
@@ -193,7 +172,7 @@ export const SimulatorToolbar: React.FC<SimulatorToolbarProps> = ({ truck }) => 
               setCandidateProduct(null);
               setActiveTool('select');
             }}
-            className="text-[10px] uppercase font-bold text-slate-400 hover:text-white ml-2 bg-slate-800 px-2 py-0.5 rounded"
+            className="text-[10px] uppercase font-bold text-slate-600 hover:text-slate-900 ml-1 bg-slate-100 px-2 py-0.5 rounded-lg"
           >
             Cancel [ESC]
           </button>

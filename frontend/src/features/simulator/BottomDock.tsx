@@ -1,15 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  CheckCircle2, 
+import {
+  CheckCircle2,
   XCircle,
-  AlertTriangle, 
-  Hand, 
-  Sparkles, 
-  Save, 
+  AlertTriangle,
+  Hand,
+  Sparkles,
+  Save,
   FileText,
-  Truck as TruckIcon,
   ChevronDown,
-  RotateCcw
+  RotateCcw,
+  ShieldCheck,
 } from 'lucide-react';
 import { LoadingMode, Truck } from '../../types';
 import { usePlacementStore } from '../../stores/placementStore';
@@ -53,123 +53,121 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   const truckDimensions = `${bedLengthMm.toLocaleString()} × ${bedWidthMm.toLocaleString()} × ${bedHeightMm.toLocaleString()} mm`;
 
-  // Authoritative live validation checks
   const validationSummary = useMemo(() => {
     let totalWeight = 0;
     let hasOutOfBounds = false;
     let hasCollision = false;
     let hasUnsupported = false;
 
-    const boundsList: Array<{ item: any; bounds: any }> = [];
+    const truckObj: Truck = activeTruck || {
+      id: 'default',
+      code: 'TRK',
+      name: truckName,
+      bed_length_mm: bedLengthMm,
+      bed_width_mm: bedWidthMm,
+      usable_loading_height_mm: bedHeightMm,
+      max_payload_kg: maxPayloadKg,
+      tare_weight_kg: 8500,
+      configuration: {},
+      is_active: true,
+    };
 
-    for (const item of placedItems) {
-      totalWeight += item.product_snapshot.weight_per_piece_kg * item.quantity;
+    const allBounds = placedItems.map((it) => ({
+      id: it.id,
+      bounds: computeItemBounds(
+        [it.position_x_mm, it.position_y_mm, it.position_z_mm],
+        it.product_snapshot,
+        it.rotation_code
+      ),
+    }));
 
-      const bounds = computeItemBounds(
-        [item.position_x_mm, item.position_y_mm, item.position_z_mm],
-        item.product_snapshot,
-        item.rotation_code
-      );
-      boundsList.push({ item, bounds });
+    for (let i = 0; i < placedItems.length; i++) {
+      const it = placedItems[i];
+      totalWeight += it.product_snapshot.weight_per_piece_kg * it.quantity;
+      const b = allBounds[i].bounds;
 
-      // Envelope check
       if (
-        bounds.minX < 0 ||
-        bounds.maxX > bedLengthMm ||
-        bounds.minY < 0 ||
-        bounds.maxY > bedWidthMm ||
-        bounds.minZ < 0 ||
-        bounds.maxZ > bedHeightMm
+        b.minX < -1 ||
+        b.maxX > truckObj.bed_length_mm + 1 ||
+        b.minY < -1 ||
+        b.maxY > truckObj.bed_width_mm + 1 ||
+        b.minZ < -1 ||
+        b.maxZ > truckObj.usable_loading_height_mm + 1
       ) {
         hasOutOfBounds = true;
       }
 
-      // Support check for upper layers
-      if (bounds.minZ > 2) {
-        let supported = false;
-        for (const other of boundsList) {
-          if (other.item.id === item.id) continue;
-          if (Math.abs(other.bounds.maxZ - bounds.minZ) <= 5) {
-            if (
-              bounds.minX < other.bounds.maxX &&
-              bounds.maxX > other.bounds.minX &&
-              bounds.minY < other.bounds.maxY &&
-              bounds.maxY > other.bounds.minY
-            ) {
-              supported = true;
-              break;
-            }
-          }
+      for (let j = i + 1; j < allBounds.length; j++) {
+        if (checkAABBIntersection(b, allBounds[j].bounds)) {
+          hasCollision = true;
         }
-        if (!supported) {
+      }
+
+      if (b.minZ > 1) {
+        const hasBaseSupport = allBounds.some(
+          (other, idx) =>
+            idx !== i &&
+            Math.abs(other.bounds.maxZ - b.minZ) <= 5 &&
+            Math.min(b.maxX, other.bounds.maxX) - Math.max(b.minX, other.bounds.minX) > 10 &&
+            Math.min(b.maxY, other.bounds.maxY) - Math.max(b.minY, other.bounds.minY) > 10
+        );
+        if (!hasBaseSupport) {
           hasUnsupported = true;
         }
       }
     }
 
-    // Collision check
-    for (let i = 0; i < boundsList.length; i++) {
-      for (let j = i + 1; j < boundsList.length; j++) {
-        if (checkAABBIntersection(boundsList[i].bounds, boundsList[j].bounds)) {
-          hasCollision = true;
-          break;
-        }
-      }
-      if (hasCollision) break;
-    }
-
-    const isWeightValid = totalWeight <= maxPayloadKg;
-    const isDimensionValid = !hasOutOfBounds && !hasCollision;
-    const isSupportValid = !hasUnsupported;
-
     return {
       totalWeight: Math.round(totalWeight),
-      isDimensionValid,
-      isWeightValid,
-      isSupportValid,
-      hasCollision,
-      hasOutOfBounds,
+      isDimensionValid: !hasOutOfBounds && !hasCollision,
+      isWeightValid: totalWeight <= maxPayloadKg,
+      isSupportValid: !hasUnsupported,
     };
-  }, [placedItems, bedLengthMm, bedWidthMm, bedHeightMm, maxPayloadKg]);
+  }, [placedItems, activeTruck, truckName, bedLengthMm, bedWidthMm, bedHeightMm, maxPayloadKg]);
+
+  const stepperNodes = [
+    { label: 'Dimension', valid: validationSummary.isDimensionValid, type: 'check' as const },
+    { label: 'Weight', valid: validationSummary.isWeightValid, type: 'check' as const },
+    { label: 'Support', valid: validationSummary.isSupportValid, type: 'warn' as const },
+    { label: 'Dispatch Check', valid: false, type: 'warn' as const },
+  ];
 
   return (
-    <div className="h-24 bg-imj-panel/95 border-t border-imj-border px-4 py-2 flex items-center justify-between gap-4 shrink-0 z-20 select-none">
-      {/* 1. Truck Information Card with Selector Dropdown */}
-      <div className="relative flex-1 max-w-sm bg-[#131d31]/90 rounded-lg p-2.5 border border-slate-800/80 flex items-center gap-3">
-        <div className="w-20 h-14 bg-[#0a101d] rounded-md border border-slate-800 flex items-center justify-center overflow-hidden shrink-0 p-0.5">
+    <div className="absolute bottom-3 left-3 right-3 h-[76px] flex items-center justify-between gap-3 pointer-events-none select-none z-20">
+      {/* 1. Floating Truck Switcher Card */}
+      <div className="relative bg-white/90 backdrop-blur-xl rounded-2xl px-3 py-2 border border-white/90 shadow-glass flex items-center gap-3 pointer-events-auto min-w-[275px]">
+        <div className="w-16 h-12 bg-slate-900 rounded-xl border border-slate-200 overflow-hidden shrink-0">
           <img
             src="/assets/trucks/custom_tronton.png"
             alt="Truck Configuration"
-            className="w-full h-full object-cover rounded"
+            className="w-full h-full object-cover"
           />
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-              Truck Configuration
+              Fleet Unit
             </span>
             {trucks.length > 1 && (
               <button
                 onClick={() => setIsTruckDropdownOpen(!isTruckDropdownOpen)}
-                className="text-[10px] text-cyan-400 hover:text-cyan-300 flex items-center gap-0.5"
+                className="text-[11px] font-bold text-blue-600 hover:text-blue-700 flex items-center gap-0.5 bg-blue-50 px-2 py-0.5 rounded-md"
               >
                 <span>Switch</span>
                 <ChevronDown className="w-3 h-3" />
               </button>
             )}
           </div>
-          <div className="text-xs font-bold text-white truncate">{truckName}</div>
-          <div className="text-[11px] text-cyan-300 font-mono mt-0.5">{truckDimensions}</div>
-          <div className="text-[11px] text-slate-300 mt-0.5">
-            Max Payload: <span className="text-emerald-400 font-semibold font-mono">{maxPayloadKg.toLocaleString()} kg</span>
+          <div className="text-xs font-extrabold text-slate-900 truncate mt-0.5">{truckName}</div>
+          <div className="text-[10px] text-slate-500 font-mono truncate">
+            {truckDimensions} • <span className="text-emerald-600 font-bold">{maxPayloadKg.toLocaleString()} kg</span>
           </div>
         </div>
 
-        {/* Dropdown Menu to switch active truck */}
         {isTruckDropdownOpen && (
-          <div className="absolute left-0 bottom-full mb-2 w-72 bg-[#111827] border border-slate-700 rounded-lg shadow-2xl py-1 z-30">
-            <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-800">
+          <div className="absolute left-0 bottom-full mb-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl py-1.5 z-40">
+            <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-100">
               Select Truck Fleet Configuration
             </div>
             {trucks.map((t) => (
@@ -179,8 +177,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   onSelectTruck?.(t);
                   setIsTruckDropdownOpen(false);
                 }}
-                className={`w-full text-left px-3 py-2 text-xs flex flex-col hover:bg-slate-800 transition-colors ${
-                  activeTruck?.id === t.id ? 'bg-blue-950/40 text-cyan-400 font-semibold' : 'text-slate-300'
+                className={`w-full text-left px-3 py-2 text-xs flex flex-col hover:bg-slate-50 transition-colors ${
+                  activeTruck?.id === t.id ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-700'
                 }`}
               >
                 <span>{t.name}</span>
@@ -193,92 +191,54 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         )}
       </div>
 
-      {/* 2. Validation Status Card (Authoritative Live Verification) */}
-      <div className="flex-1 max-w-sm bg-[#131d31]/90 rounded-lg p-2.5 border border-slate-800/80">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-            Validation Status
+      {/* 2. WareTrack-Style Connected Stepper (Validation Pipeline) */}
+      <div className="hidden lg:flex flex-1 max-w-xl bg-white/90 backdrop-blur-xl rounded-2xl px-4 py-2 border border-white/90 shadow-glass flex-col justify-center pointer-events-auto">
+        <div className="flex items-center justify-between mb-1.5">
+          <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+            Load Validation Pipeline
           </span>
-          <span className="text-[10px] font-mono text-cyan-400">
+          <span className="text-[10px] font-mono font-bold text-blue-600">
             {placedItems.length} items evaluated
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
-          {/* Dimension Check */}
-          <div 
-            className={`flex items-center gap-1.5 font-medium ${
-              validationSummary.isDimensionValid ? 'text-emerald-400' : 'text-rose-400'
-            }`}
-            title={validationSummary.isDimensionValid ? 'All items fit inside usable envelope' : 'Items exceed envelope bounds or overlap'}
-          >
-            {validationSummary.isDimensionValid ? (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <XCircle className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="text-[11px]">
-              {validationSummary.isDimensionValid ? 'Dimension Valid' : 'Dimension Invalid'}
-            </span>
-          </div>
-
-          {/* Weight Check */}
-          <div 
-            className={`flex items-center gap-1.5 font-medium ${
-              validationSummary.isWeightValid ? 'text-emerald-400' : 'text-rose-400'
-            }`}
-            title={`Total Weight: ${validationSummary.totalWeight.toLocaleString()} kg / Limit: ${maxPayloadKg.toLocaleString()} kg`}
-          >
-            {validationSummary.isWeightValid ? (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <XCircle className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="text-[11px]">
-              {validationSummary.isWeightValid ? 'Weight Valid' : 'Weight Overload'}
-            </span>
-          </div>
-
-          {/* Support Check */}
-          <div 
-            className={`flex items-center gap-1.5 font-medium ${
-              validationSummary.isSupportValid ? 'text-emerald-400' : 'text-amber-400'
-            }`}
-            title={validationSummary.isSupportValid ? 'All layers supported' : 'Floating upper piece requires dunnage'}
-          >
-            {validationSummary.isSupportValid ? (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="text-[11px]">
-              {validationSummary.isSupportValid ? 'Support Valid' : 'Support Warning'}
-            </span>
-          </div>
-
-          {/* Transport Safe Check (Strictly Not Assessed per specifications) */}
-          <div 
-            className="flex items-center gap-1.5 text-amber-400 font-medium cursor-help"
-            title="Transport safety requires certified tie-down, restraint and axle verification by qualified loadmaster personnel."
-          >
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <span className="text-[11px]">Transport Safe (Not Assessed)</span>
-          </div>
+        <div className="flex items-center justify-between relative px-2">
+          <div className="absolute left-6 right-6 top-2.5 h-[2px] bg-slate-200 -z-0" />
+          {stepperNodes.map((node, idx) => (
+            <div key={idx} className="flex flex-col items-center gap-1 z-10 bg-white/0">
+              <div
+                className={`w-5 h-5 rounded-full flex items-center justify-center border-2 ${
+                  node.valid
+                    ? 'bg-emerald-500 border-emerald-200 text-white'
+                    : node.type === 'warn'
+                    ? 'bg-amber-400 border-amber-100 text-white'
+                    : 'bg-rose-500 border-rose-200 text-white'
+                }`}
+              >
+                {node.valid ? (
+                  <CheckCircle2 className="w-3 h-3" />
+                ) : node.type === 'warn' ? (
+                  <AlertTriangle className="w-2.5 h-2.5" />
+                ) : (
+                  <XCircle className="w-3 h-3" />
+                )}
+              </div>
+              <span className="text-[10px] font-semibold text-slate-700 leading-none">{node.label}</span>
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* 3. Loading Mode Toggle Card */}
-      <div className="bg-[#131d31]/90 rounded-lg p-2.5 border border-slate-800/80 shrink-0">
-        <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1.5">
-          Loading Mode
-        </div>
-        <div className="flex items-center gap-1.5 bg-[#0b1220] p-1 rounded-md border border-slate-800">
+      {/* 3. Loading Mode & Action Buttons Card */}
+      <div className="bg-white/90 backdrop-blur-xl rounded-2xl px-3 py-2 border border-white/90 shadow-glass flex items-center gap-2 pointer-events-auto">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
           <button
             onClick={() => handleModeChange('manual')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-all ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               currentMode === 'manual'
-                ? 'bg-blue-600 text-white shadow-glow-blue'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Hand className="w-3.5 h-3.5" />
@@ -289,46 +249,41 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               handleModeChange('automatic');
               onOpenOptimization?.();
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-all ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               currentMode === 'automatic'
-                ? 'bg-blue-600 text-white shadow-glow-blue'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
             <span>Auto Optimize</span>
           </button>
         </div>
-      </div>
 
-      {/* 4. Action Buttons */}
-      <div className="flex items-center gap-2 shrink-0">
         <button
-          onClick={() => {
-            usePlacementStore.getState().clearAll();
-          }}
+          onClick={() => usePlacementStore.getState().clearAll()}
           disabled={placedItems.length === 0}
-          title="Kosongkan seluruh batang baja di atas bak truk kembali ke 0"
-          className="bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 disabled:opacity-40 disabled:hover:bg-transparent font-semibold text-xs px-3.5 py-3 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer"
+          title="Kosongkan seluruh muatan bak truk kembali ke 0"
+          className="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 disabled:opacity-40 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
         >
-          <RotateCcw className="w-4 h-4 text-rose-400" />
-          <span>Reset Muatan (0)</span>
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span className="hidden xl:inline">Reset (0)</span>
         </button>
 
         <button
           onClick={onSaveSession}
-          className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-4 py-3 rounded-lg flex items-center gap-2 shadow-glow-green transition-all"
+          className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-glow-green transition-all"
         >
-          <Save className="w-4 h-4" />
-          <span>Save Session</span>
+          <Save className="w-3.5 h-3.5" />
+          <span>Save</span>
         </button>
 
         <button
           onClick={onGenerateReport}
-          className="bg-[#1e2b44] hover:bg-[#253656] text-slate-100 border border-slate-700 font-semibold text-xs px-4 py-3 rounded-lg flex items-center gap-2 transition-all"
+          className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
         >
-          <FileText className="w-4 h-4 text-cyan-400" />
-          <span>Generate Report</span>
+          <FileText className="w-3.5 h-3.5 text-sky-400" />
+          <span>Report</span>
         </button>
       </div>
     </div>

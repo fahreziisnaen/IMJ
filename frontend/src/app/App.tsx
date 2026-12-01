@@ -279,28 +279,25 @@ const MainLayout: React.FC = () => {
           onOpenSession={handleOpenSessionInSimulator}
         />
       ) : activeTab === 'simulator' ? (
-        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          {/* Main 3-Column 3D Simulator Region */}
-          <div className="flex-1 flex min-h-0 overflow-hidden relative">
-            {/* Left: Product Catalog */}
-            <ProductCatalogPanel
-              selectedProductId={selectedProductId}
-              onSelectProduct={handleSelectProduct}
-              onOpenAddProductModal={() => setIsAddProductModalOpen(true)}
-              onInspectProduct={(prod) => setProductToInspect(prod)}
-            />
+        <div className="flex-1 relative min-h-0 overflow-hidden">
+          {/* Full-Bleed Dominant 3D Viewport */}
+          <Viewport3DContainer
+            activeTruck={activeTruck}
+            products={products}
+          />
 
-            {/* Center: Dominant 3D Truck Viewport with Interactive Placement & Snapping */}
-            <Viewport3DContainer
-              activeTruck={activeTruck}
-              products={products}
-            />
+          {/* Floating Left: Steel Products Catalog */}
+          <ProductCatalogPanel
+            selectedProductId={selectedProductId}
+            onSelectProduct={handleSelectProduct}
+            onOpenAddProductModal={() => setIsAddProductModalOpen(true)}
+            onInspectProduct={(prod) => setProductToInspect(prod)}
+          />
 
-            {/* Right: Live Loading Summary derived from actual placed items */}
-            <LoadingSummaryPanel truck={activeTruck} />
-          </div>
+          {/* Floating Right: Live Truck Inspector & Loading Summary */}
+          <LoadingSummaryPanel truck={activeTruck} />
 
-          {/* Bottom Dock: Truck Info, Validation Status, Mode Toggle, Save/Report Actions */}
+          {/* Floating Bottom Dock: Truck Switcher, Validation Stepper & Actions */}
           <BottomDock
             activeTruck={activeTruck}
             trucks={trucks}

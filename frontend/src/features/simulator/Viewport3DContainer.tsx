@@ -1,8 +1,22 @@
 import React, { useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Grid } from '@react-three/drei';
+import { OrbitControls, Grid, SoftShadows } from '@react-three/drei';
 import * as THREE from 'three';
-import { Camera, Maximize2, Sliders, Eye, Target, Sparkles, Check, X, Building2 } from 'lucide-react';
+import {
+  Maximize2,
+  Ruler,
+  Target,
+  Sparkles,
+  Check,
+  X,
+  Building2,
+  Sun,
+  Moon,
+  Tag,
+  Plus,
+  Minus,
+  Home,
+} from 'lucide-react';
 import { Truck, Product } from '../../types';
 import { ProceduralTruckModel } from '../../engine/truck/ProceduralTruckModel';
 import { DimensionAnnotations } from '../../engine/measurement/DimensionAnnotations';
@@ -21,15 +35,18 @@ interface Viewport3DContainerProps {
 
 export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
   activeTruck,
-  products = [],
 }) => {
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
   const [showGrid, setShowGrid] = useState(true);
   const [showDimensions, setShowDimensions] = useState(true);
   const [showCoG, setShowCoG] = useState(false);
   const [showFactoryEnv, setShowFactoryEnv] = useState(true);
+  const [showLabels, setShowLabels] = useState(true);
+  const [sceneTheme, setSceneTheme] = useState<'studio' | 'night'>('studio');
   const controlsRef = useRef<any>(null);
   const { activeTool, previewItems, optimizationResult, applyPreview, discardPreview } = usePlacementStore();
+
+  const isStudio = sceneTheme === 'studio';
 
   const truck: Truck = activeTruck || {
     id: 'default-trk',
@@ -49,7 +66,7 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
     { id: 'top', label: 'Top' },
     { id: 'front', label: 'Front' },
     { id: 'side', label: 'Side' },
-    { id: 'perspective', label: 'Perspective' },
+    { id: 'perspective', label: 'Iso' },
   ];
 
   const handleCameraChange = (preset: CameraPreset) => {
@@ -57,77 +74,97 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
     if (!controlsRef.current) return;
 
     if (preset === 'top') {
-      controlsRef.current.object.position.set(0, 18, 0);
-      controlsRef.current.target.set(0, 0, 0);
+      controlsRef.current.object.position.set(0, 20, 0.01);
+      controlsRef.current.target.set(0, 0, -0.5);
     } else if (preset === 'front') {
-      controlsRef.current.object.position.set(16, 2, 0);
-      controlsRef.current.target.set(0, 1, 0);
+      controlsRef.current.object.position.set(-16, 2.5, 0);
+      controlsRef.current.target.set(0, 0.8, 0);
     } else if (preset === 'side') {
-      controlsRef.current.object.position.set(0, 2, 14);
-      controlsRef.current.target.set(0, 1, 0);
+      controlsRef.current.object.position.set(0, 2.5, 16);
+      controlsRef.current.target.set(0, 0.8, 0);
+    } else if (preset === 'perspective') {
+      controlsRef.current.object.position.set(-13.5, 9.5, 13.5);
+      controlsRef.current.target.set(0, 0.4, -0.8);
     } else {
-      controlsRef.current.object.position.set(11, 8, 12);
-      controlsRef.current.target.set(0, 1, 0);
+      controlsRef.current.object.position.set(12.5, 9.0, 14.0);
+      controlsRef.current.target.set(0, 0.4, -1.0);
     }
     controlsRef.current.update();
   };
 
+  const handleZoom = (factor: number) => {
+    if (!controlsRef.current) return;
+    const cam = controlsRef.current.object as THREE.PerspectiveCamera;
+    const target = controlsRef.current.target as THREE.Vector3;
+    const offset = cam.position.clone().sub(target).multiplyScalar(factor);
+    const nextDist = offset.length();
+    if (nextDist >= 4 && nextDist <= 42) {
+      cam.position.copy(target.clone().add(offset));
+      controlsRef.current.update();
+    }
+  };
+
   return (
-    <main className="flex-1 relative bg-gradient-to-b from-[#0b101c] via-[#0d1527] to-[#070b14] overflow-hidden select-none">
-      {/* 1. Floating Top Camera Toolbar */}
-      <div className="absolute top-3 left-4 z-10 flex items-center gap-1.5 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-lg border border-slate-800 shadow-lg">
-        {cameraPresets.map((preset) => {
-          const isActive = activeCamera === preset.id;
-          return (
-            <button
-              key={preset.id}
-              onClick={() => handleCameraChange(preset.id)}
-              className={`px-3 py-1 rounded text-xs font-semibold transition-all ${
-                isActive
-                  ? 'bg-blue-600 text-white shadow-glow-blue'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
+    <main
+      className={`absolute inset-0 overflow-hidden select-none transition-colors duration-300 ${
+        isStudio ? 'bg-[#dce8f8]' : 'bg-[#080c16]'
+      }`}
+    >
+      {/* 1. Top-Center Floating Camera Presets + Edit Toolbar */}
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 pointer-events-none">
+        <div className="flex items-center gap-1 bg-white/90 backdrop-blur-xl p-1 rounded-2xl border border-white/90 shadow-glass pointer-events-auto">
+          {cameraPresets.map((preset) => {
+            const isActive = activeCamera === preset.id;
+            return (
+              <button
+                key={preset.id}
+                onClick={() => handleCameraChange(preset.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <SimulatorToolbar truck={truck} />
       </div>
 
-      {/* 2. Interactive Placement & Action Toolbar (Undo, Redo, Rotate, Duplicate, Delete, Grid) */}
-      <SimulatorToolbar truck={truck} />
-
-      {/* 2b. 3D Optimization Preview Comparison Bar */}
+      {/* 2. 3D Optimization Preview Comparison Banner */}
       {previewItems && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 bg-[#0f172a]/95 backdrop-blur-md border border-cyan-500/80 rounded-xl px-4 py-2.5 shadow-2xl flex items-center gap-4 text-xs select-none animate-fade-in">
+        <div className="absolute top-28 left-1/2 -translate-x-1/2 z-30 bg-white/95 backdrop-blur-xl border border-blue-300 rounded-2xl px-4 py-2.5 shadow-2xl flex items-center gap-4 text-xs select-none">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
+            <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" />
             <div>
-              <div className="font-bold text-white flex items-center gap-2">
+              <div className="font-bold text-slate-900 flex items-center gap-2">
                 <span>3D Optimization Preview</span>
-                <span className="text-[10px] text-cyan-300 font-mono bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-700/50">
+                <span className="text-[10px] text-blue-700 font-mono bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
                   {optimizationResult?.algorithm_name || 'Heuristic'}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-300 font-mono mt-0.5">
+              <div className="text-[11px] text-slate-600 font-mono mt-0.5">
                 {previewItems.length} batang diusulkan | {optimizationResult?.metrics?.total_cargo_mass_kg?.toLocaleString()} kg ({optimizationResult?.metrics?.payload_utilization_pct}% payload)
               </div>
             </div>
           </div>
 
-          <div className="h-8 w-[1px] bg-slate-700/80" />
+          <div className="h-8 w-[1px] bg-slate-200" />
 
           <div className="flex items-center gap-2">
             <button
               onClick={applyPreview}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-glow-green transition-all"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-glow-green transition-all"
             >
               <Check className="w-4 h-4" />
               <span>Terapkan Susunan</span>
             </button>
             <button
               onClick={discardPreview}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 border border-slate-700 transition-all"
+              className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl flex items-center gap-1.5 border border-slate-200 transition-all"
             >
               <X className="w-4 h-4" />
               <span>Batalkan</span>
@@ -136,56 +173,76 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
         </div>
       )}
 
-      {/* 3. Floating Top Right Viewport Tools */}
-      <div className="absolute top-3 right-4 z-10 flex items-center gap-1.5 bg-[#0f172a]/85 backdrop-blur-md p-1 rounded-lg border border-slate-800 shadow-lg">
+      {/* 3. WareTrack-Style Vertical Floating Control Pill (Inside Right Edge of Open Viewport) */}
+      <div className="absolute top-3 right-[344px] z-20 flex flex-col items-center gap-1 bg-white/90 backdrop-blur-xl p-1.5 rounded-2xl border border-white/90 shadow-glass">
         <button
-          onClick={() => alert('Screenshot captured')}
-          title="Export Viewport Snapshot"
-          className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-colors"
+          onClick={() => handleZoom(0.82)}
+          title="Zoom In"
+          className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
         >
-          <Camera className="w-4 h-4" />
+          <Plus className="w-4 h-4" />
         </button>
         <button
-          onClick={() => setShowGrid(!showGrid)}
-          title="Toggle Grid"
-          className={`p-1.5 rounded transition-colors ${
-            showGrid ? 'text-cyan-400 bg-slate-800/70' : 'text-slate-400 hover:text-white'
-          }`}
+          onClick={() => handleZoom(1.22)}
+          title="Zoom Out"
+          className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
         >
-          <Sliders className="w-4 h-4" />
+          <Minus className="w-4 h-4" />
         </button>
         <button
-          onClick={() => setShowDimensions(!showDimensions)}
-          title="Toggle Dimension Labels"
-          className={`p-1.5 rounded transition-colors ${
-            showDimensions ? 'text-cyan-400 bg-slate-800/70' : 'text-slate-400 hover:text-white'
+          onClick={() => handleCameraChange('3d')}
+          title="Reset Camera View"
+          className="p-2 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
+        >
+          <Home className="w-4 h-4" />
+        </button>
+
+        <div className="w-5 h-[1px] bg-slate-200 my-0.5" />
+
+        <button
+          onClick={() => setSceneTheme(isStudio ? 'night' : 'studio')}
+          title={isStudio ? 'Switch to Night Shift Lighting' : 'Switch to Daylight Studio'}
+          className={`p-2 rounded-xl transition-colors ${
+            isStudio ? 'text-amber-500 bg-amber-50' : 'text-indigo-500 bg-indigo-50'
           }`}
         >
-          <Eye className="w-4 h-4" />
+          {isStudio ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
         <button
           onClick={() => setShowFactoryEnv(!showFactoryEnv)}
-          title="Tampilkan / Sembunyikan Lingkungan Pabrik 3D"
-          className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-all ${
-            showFactoryEnv
-              ? 'bg-blue-600/30 text-cyan-300 border border-cyan-500/50 shadow-sm'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+          title="Toggle 3D Factory Yard"
+          className={`p-2 rounded-xl transition-colors ${
+            showFactoryEnv ? 'text-blue-600 bg-blue-50' : 'text-slate-400 hover:text-slate-700'
           }`}
         >
-          <Building2 className="w-3.5 h-3.5 text-cyan-400" />
-          <span className="hidden sm:inline font-mono">Pabrik 3D: {showFactoryEnv ? 'ON' : 'OFF'}</span>
+          <Building2 className="w-4 h-4" />
+        </button>
+        <button
+          onClick={() => setShowLabels(!showLabels)}
+          title="Toggle 3D Telemetry Pins"
+          className={`p-2 rounded-xl transition-colors ${
+            showLabels ? 'text-blue-600 bg-blue-50' : 'text-slate-400 hover:text-slate-700'
+          }`}
+        >
+          <Tag className="w-4 h-4" />
+        </button>
+        <button
+          onClick={() => setShowDimensions(!showDimensions)}
+          title="Toggle Dimension Badges"
+          className={`p-2 rounded-xl transition-colors ${
+            showDimensions ? 'text-blue-600 bg-blue-50' : 'text-slate-400 hover:text-slate-700'
+          }`}
+        >
+          <Ruler className="w-4 h-4" />
         </button>
         <button
           onClick={() => setShowCoG(!showCoG)}
-          title="Tampilkan / Sembunyikan Titik Berat (CoG) 3D"
-          className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-all ${
-            showCoG
-              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50 shadow-glow-amber'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800'
+          title="Toggle Center of Gravity (CoG) Marker"
+          className={`p-2 rounded-xl transition-colors ${
+            showCoG ? 'text-amber-600 bg-amber-50' : 'text-slate-400 hover:text-slate-700'
           }`}
         >
-          <Target className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline font-mono">CoG 3D: {showCoG ? 'ON' : 'OFF'}</span>
+          <Target className="w-4 h-4" />
         </button>
         <button
           onClick={() => {
@@ -196,114 +253,100 @@ export const Viewport3DContainer: React.FC<Viewport3DContainerProps> = ({
             }
           }}
           title="Toggle Fullscreen"
-          className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-colors"
+          className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
         >
           <Maximize2 className="w-4 h-4" />
         </button>
       </div>
 
-      {/* 4. Real Dimension Overlays with Callout Badges */}
-      {showDimensions && (
-        <>
-          <div className="absolute bottom-28 left-1/3 -translate-x-1/2 z-10 flex items-center gap-2 pointer-events-none">
-            <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-              <span>{truck.bed_length_mm.toLocaleString()} mm</span>
-            </div>
-          </div>
-          <div className="absolute bottom-20 right-1/4 z-10 flex items-center gap-2 pointer-events-none">
-            <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-              <span>{truck.bed_width_mm.toLocaleString()} mm</span>
-            </div>
-          </div>
-          <div className="absolute top-1/2 right-1/3 z-10 flex items-center gap-2 pointer-events-none">
-            <div className="bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 px-2.5 py-1 rounded text-xs font-mono font-bold text-white shadow-md flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-              <span>{truck.usable_loading_height_mm.toLocaleString()} mm</span>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* 5. Coordinate Axis Gizmo Indicator (Bottom Left) */}
-      <div className="absolute bottom-4 left-4 z-10 bg-[#0f172a]/85 backdrop-blur-md p-2 rounded-lg border border-slate-800/80 flex flex-col items-center pointer-events-none">
-        <svg viewBox="0 0 60 60" className="w-12 h-12">
-          <circle cx="30" cy="30" r="3" fill="#cbd5e1" />
-          <line x1="30" y1="30" x2="30" y2="8" stroke="#3b82f6" strokeWidth="2.5" />
-          <text x="34" y="12" fill="#3b82f6" fontSize="10" fontWeight="bold">Z</text>
+      {/* 4. Coordinate Axis Gizmo Indicator */}
+      <div className="absolute bottom-24 left-[308px] z-10 bg-white/90 backdrop-blur-xl p-2 rounded-2xl border border-white/90 shadow-glass flex flex-col items-center pointer-events-none">
+        <svg viewBox="0 0 60 60" className="w-10 h-10">
+          <circle cx="30" cy="30" r="3" fill="#334155" />
+          <line x1="30" y1="30" x2="30" y2="8" stroke="#2563eb" strokeWidth="2.5" />
+          <text x="34" y="12" fill="#2563eb" fontSize="10" fontWeight="bold">Z</text>
           <line x1="30" y1="30" x2="52" y2="42" stroke="#ef4444" strokeWidth="2.5" />
           <text x="53" y="44" fill="#ef4444" fontSize="10" fontWeight="bold">X</text>
           <line x1="30" y1="30" x2="8" y2="40" stroke="#10b981" strokeWidth="2.5" />
           <text x="3" y="42" fill="#10b981" fontSize="10" fontWeight="bold">Y</text>
         </svg>
-        <span className="text-[9px] text-slate-400 font-mono mt-0.5">Truck-Local (mm)</span>
+        <span className="text-[9px] text-slate-500 font-mono font-semibold">Truck (mm)</span>
       </div>
 
-      {/* 6. 3D WebGL Canvas */}
+      {/* 5. Full-Bleed 3D WebGL Canvas with ACES Filmic Tone Mapping & Soft Shadows */}
       <Canvas
         shadows
-        camera={{ position: [11, 8, 12], fov: 42 }}
+        dpr={[1, 2]}
+        camera={{ position: [12.5, 9.0, 14.0], fov: 38 }}
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.05,
+        }}
         className="w-full h-full"
       >
-        <color attach="background" args={['#080c16']} />
-        
-        {/* Authentic Industrial Warehouse Environment (Factory Columns, Overhead Gantry Crane, Storage Racks, PBR Floor) */}
-        <IndustrialWarehouseEnvironment enabled={showFactoryEnv} />
+        <color attach="background" args={[isStudio ? '#dce8f8' : '#0b1120']} />
+        <fog attach="fog" args={[isStudio ? '#dce8f8' : '#0b1120', 30, 74]} />
+        <SoftShadows size={22} samples={12} focus={0.5} />
 
-        {/* Fallback Lighting & Grid when factory environment is turned off */}
+        {/* Architectural Steel Warehouse Yard + Studio HDRI + Contact Shadows */}
+        <IndustrialWarehouseEnvironment
+          enabled={showFactoryEnv}
+          theme={sceneTheme}
+          showLabels={showLabels}
+        />
+
+        {/* Fallback Studio Lighting & Grid when Factory Yard is OFF */}
         {!showFactoryEnv && (
           <>
-            <ambientLight intensity={0.65} />
+            <hemisphereLight args={[isStudio ? '#eef6ff' : '#334155', isStudio ? '#cbd5e1' : '#0f172a', 0.9]} />
+            <ambientLight intensity={0.45} />
             <directionalLight
-              position={[15, 20, 10]}
+              position={[16, 22, 12]}
               intensity={1.5}
               castShadow
               shadow-mapSize-width={2048}
               shadow-mapSize-height={2048}
-              shadow-bias={-0.0001}
+              shadow-bias={-0.0002}
             />
-            <directionalLight position={[-12, 14, -10]} intensity={0.5} />
-            <pointLight position={[0, 8, 0]} intensity={0.7} color="#38bdf8" />
-
             {showGrid && (
               <Grid
-                position={[0, -0.01, 0]}
-                args={[32, 32]}
+                position={[0, -0.88, 0]}
+                args={[40, 40]}
                 cellSize={0.5}
-                cellThickness={0.8}
-                cellColor="#1e293b"
+                cellThickness={0.7}
+                cellColor={isStudio ? '#cbd5e1' : '#1e293b'}
                 sectionSize={2.0}
-                sectionThickness={1.5}
-                sectionColor="#334155"
-                fadeDistance={28}
+                sectionThickness={1.2}
+                sectionColor={isStudio ? '#94a3b8' : '#334155'}
+                fadeDistance={34}
                 fadeStrength={1.5}
               />
             )}
           </>
         )}
 
-        {/* Procedural Custom Truck */}
-        <ProceduralTruckModel truck={truck} showEnvelope={true} />
+        {/* Sculpted Commercial Truck Model */}
+        <ProceduralTruckModel truck={truck} showEnvelope={true} showLabel={showLabels} />
 
-        {/* 3D Placement Interaction Layer: Placed items & Ghost preview */}
+        {/* 3D Placement Interaction Layer */}
         <PlacementInteractionLayer truck={truck} />
 
-        {/* Center of Gravity (CoG) 3D Balance Point Marker */}
+        {/* Center of Gravity Marker */}
         <CenterOfGravityMarker truck={truck} visible={showCoG} />
 
-        {/* 3D Dimension Leader Lines */}
-        <DimensionAnnotations truck={truck} visible={showDimensions} />
+        {/* 3D Anchored Dimension Callout Pills */}
+        <DimensionAnnotations truck={truck} visible={showDimensions} theme={sceneTheme} />
 
-        {/* Camera Orbit Controls (Disabled panning while placing) */}
         <OrbitControls
           ref={controlsRef}
           makeDefault
+          target={[0, 0.4, -1.0]}
           enableDamping
-          dampingFactor={0.05}
-          minDistance={3}
-          maxDistance={35}
-          maxPolarAngle={Math.PI / 2 + 0.05}
+          dampingFactor={0.06}
+          minDistance={4}
+          maxDistance={42}
+          maxPolarAngle={Math.PI / 2 - 0.04}
         />
       </Canvas>
     </main>

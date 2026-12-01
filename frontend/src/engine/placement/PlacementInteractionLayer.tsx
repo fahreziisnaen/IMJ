@@ -119,14 +119,14 @@ export const PlacementInteractionLayer: React.FC<PlacementInteractionLayerProps>
         const itemW = (Number(item.product_snapshot.profile_parameters?.width_mm) || 50) / 1000;
         const itemH = (Number(item.product_snapshot.profile_parameters?.height_mm) || Number(item.product_snapshot.profile_parameters?.depth_mm) || 50) / 1000;
 
-        // Realistic Gunmetal Structural Steel Metallic Finish (Matching Reference)
+        // Realistic Gunmetal & Blued Structural Steel Metallic Finish
         const isHollow = item.product_snapshot.profile_type === 'RHS' || item.product_snapshot.profile_type === 'SHS';
         const isBeam = item.product_snapshot.profile_type === 'WF' || item.product_snapshot.profile_type === 'I_BEAM';
         const steelColor = isHollow 
-          ? '#233044' 
+          ? '#3b5275' 
           : isBeam 
-          ? '#283b52' 
-          : item.product_snapshot.display_color || '#334155';
+          ? '#4b5e78' 
+          : item.product_snapshot.display_color || '#64748b';
 
         return (
           <group
@@ -143,10 +143,10 @@ export const PlacementInteractionLayer: React.FC<PlacementInteractionLayerProps>
             <mesh geometry={geom} castShadow receiveShadow>
               <meshStandardMaterial
                 color={steelColor}
-                roughness={0.25}
-                metalness={0.85}
-                emissive={isPreviewActive ? '#1e3a8a' : '#000000'}
-                emissiveIntensity={isPreviewActive ? 0.35 : 0.0}
+                roughness={0.28}
+                metalness={0.78}
+                emissive={isPreviewActive ? '#1d4ed8' : '#000000'}
+                emissiveIntensity={isPreviewActive ? 0.28 : 0.0}
               />
             </mesh>
 

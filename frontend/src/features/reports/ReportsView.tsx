@@ -55,18 +55,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const validation = sessionDetail?.validation_report;
 
   return (
-    <div className="flex-1 flex flex-col bg-[#0b101d] text-imj-text overflow-hidden select-none">
+    <div className="flex-1 flex flex-col bg-imj-bg text-slate-900 overflow-hidden select-none">
       {/* 1. Header Toolbar */}
-      <div className="p-4 bg-imj-panel border-b border-imj-border flex items-center justify-between shrink-0">
+      <div className="p-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-950/60 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
             <FileSpreadsheet className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-base font-bold text-white tracking-wide">
+            <h1 className="text-base font-bold text-slate-900 tracking-tight">
               Official Loading Manifest & Dispatch Report
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Dokumen resmi manifest muatan baja PT Indo Multi Jaya Steel untuk tim penimbangan & logistik
             </p>
           </div>
@@ -74,11 +74,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         {/* Action Controls */}
         <div className="flex items-center gap-3">
-          {/* Select Session Dropdown */}
           <select
             value={selectedSessionId}
             onChange={(e) => setSelectedSessionId(e.target.value)}
-            className="px-3 py-2 bg-[#0b1220] border border-slate-700 rounded-lg text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:border-blue-500"
           >
             {sessions.map((s) => (
               <option key={s.id} value={s.id}>
@@ -87,33 +86,30 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             ))}
           </select>
 
-          {/* Print Button */}
           <button
             onClick={handlePrint}
-            className="px-3.5 py-2 bg-[#1e293b] hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all"
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all"
           >
-            <Printer className="w-4 h-4 text-slate-400" />
+            <Printer className="w-4 h-4 text-slate-600" />
             <span>Print</span>
           </button>
 
-          {/* Download PDF Button */}
           {selectedSessionId && (
             <a
               href={getLoadingSessionReportUrl(selectedSessionId, 'pdf')}
               download
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-md transition-all"
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all"
             >
               <FileText className="w-4 h-4" />
               <span>Download PDF</span>
             </a>
           )}
 
-          {/* Download Excel Button */}
           {selectedSessionId && (
             <a
               href={getLoadingSessionReportUrl(selectedSessionId, 'xlsx')}
               download
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-md transition-all"
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all"
             >
               <FileSpreadsheet className="w-4 h-4" />
               <span>Download XLSX</span>
@@ -123,7 +119,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* 2. Paper Manifest Preview Sheet */}
-      <div className="flex-1 overflow-y-auto p-8 flex justify-center bg-[#070b14]">
+      <div className="flex-1 overflow-y-auto p-8 flex justify-center bg-slate-200/60">
         {isLoading || !sessionDetail ? (
           <div className="text-center py-24 text-slate-400 text-sm">
             Memuat dokumen manifest...

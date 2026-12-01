@@ -8,32 +8,32 @@ export default {
     extend: {
       colors: {
         imj: {
-          bg: '#0a0e1a',           // Main deep navy canvas
-          panel: '#0f172a',        // Header and dock backgrounds
-          card: '#131d33',         // Panel cards
-          'card-hover': '#1b2949', // Card hover state
-          border: '#1e293b',       // Subtle borders
-          'border-light': '#2e3e5c',
-          blue: '#2563eb',         // Primary action blue
-          'blue-bright': '#38bdf8',// Cyan / bright blue accent
+          bg: '#eef3fa',           // Clean daylight studio backdrop
+          panel: '#ffffff',        // Frosted white panel surface
+          card: '#f8fafc',         // Subtle elevated card
+          'card-hover': '#f1f5f9', // Card hover state
+          border: '#e2e8f0',       // Crisp hairline border
+          'border-light': '#cbd5e1',
+          blue: '#2563eb',         // Primary action royal blue
+          'blue-bright': '#0284c7',// Clean sky accent
           cyan: '#06b6d4',         // Highlight / selection wireframe
           green: '#10b981',        // Valid state
           red: '#ef4444',          // Invalid / collision state
           amber: '#f59e0b',        // Warning state
-          muted: '#94a3b8',        // Secondary labels
-          text: '#f8fafc',         // Primary text
+          muted: '#64748b',        // Secondary labels
+          text: '#0f172a',         // Primary slate-900 ink
         }
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
       boxShadow: {
-        'glow-blue': '0 0 15px -3px rgba(37, 99, 235, 0.4)',
-        'glow-cyan': '0 0 15px -3px rgba(6, 182, 212, 0.4)',
-        'glow-green': '0 0 15px -3px rgba(16, 185, 129, 0.4)',
+        'glow-blue': '0 4px 14px -2px rgba(37, 99, 235, 0.35)',
+        'glow-cyan': '0 4px 14px -2px rgba(6, 182, 212, 0.35)',
+        'glow-green': '0 4px 14px -2px rgba(16, 185, 129, 0.35)',
+        'glass': '0 10px 30px -5px rgba(15, 23, 42, 0.08), 0 2px 10px -2px rgba(15, 23, 42, 0.04)',
       }
     },
   },
   plugins: [],
 }
-

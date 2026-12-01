@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Layers, Search, Filter, Plus, Eye, PlusCircle } from 'lucide-react';
+import { Layers, Search, Plus, Eye, PlusCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getProducts } from '../../services/api';
 import { Product, ProfileType } from '../../types';
 import { usePlacementStore } from '../../stores/placementStore';
@@ -40,11 +40,11 @@ const ProfileThumbnail: React.FC<{ sku?: string; type: ProfileType }> = ({ sku, 
       <img
         src={imgSrc}
         alt={sku || type}
-        className="w-14 h-9 object-contain shrink-0 rounded"
+        className="w-12 h-8 object-contain shrink-0 rounded"
       />
     );
   }
-  return <Layers className="w-8 h-8 text-cyan-400" />;
+  return <Layers className="w-6 h-6 text-blue-600" />;
 };
 
 export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
@@ -55,6 +55,7 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'hollow' | 'beam' | 'angle' | 'bar'>('all');
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const { setCandidateProduct, candidateProduct, placedItems } = usePlacementStore();
 
   const filterTabs = [
@@ -65,7 +66,6 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
     { id: 'bar', label: 'Bar' },
   ];
 
-  // Live products fetched from backend database
   const { data: products = [], isLoading } = useQuery({
     queryKey: ['products', searchQuery, activeFilter],
     queryFn: () => getProducts({ search: searchQuery }),
@@ -80,42 +80,67 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
     return true;
   });
 
+  if (isCollapsed) {
+    return (
+      <button
+        onClick={() => setIsCollapsed(false)}
+        title="Open Steel Catalog"
+        className="absolute top-3 left-3 z-20 bg-white/90 backdrop-blur-xl border border-white/90 shadow-glass rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-slate-800 hover:bg-white transition-all"
+      >
+        <Layers className="w-4 h-4 text-blue-600" />
+        <span>Catalog ({products.length})</span>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+      </button>
+    );
+  }
+
   return (
-    <aside className="w-72 bg-imj-panel/95 border-r border-imj-border flex flex-col shrink-0 select-none z-20 overflow-hidden">
-      {/* Panel Header */}
-      <div className="p-3 border-b border-imj-border">
-        <div className="flex items-center gap-2 mb-2.5">
-          <Layers className="w-4 h-4 text-cyan-400" />
-          <h2 className="text-sm font-semibold text-white tracking-wide">Steel Products</h2>
+    <aside className="absolute top-3 left-3 bottom-24 w-72 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-2xl shadow-glass flex flex-col shrink-0 select-none z-20 overflow-hidden">
+      {/* Header */}
+      <div className="p-3 border-b border-slate-200/70">
+        <div className="flex items-center justify-between mb-2.5">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+              <Layers className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-xs font-bold text-slate-900 leading-tight">Steel Products</h2>
+              <p className="text-[10px] text-slate-500 leading-tight">{filteredProducts.length} profiles ready</p>
+            </div>
+          </div>
+          <button
+            onClick={() => setIsCollapsed(true)}
+            title="Collapse Catalog"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
         </div>
 
-        {/* Search Input with Filter Icon */}
+        {/* Search Input */}
         <div className="relative flex items-center">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5" />
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search product... (e.g. RHS 50)"
-            className="w-full bg-[#111927] border border-slate-700/80 rounded-md py-1.5 pl-8 pr-7 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
+            placeholder="Search SKU or profile..."
+            className="w-full bg-slate-100/80 border border-slate-200/80 rounded-xl py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 transition-all"
           />
-          <button className="absolute right-2 text-slate-400 hover:text-slate-200">
-            <Filter className="w-3.5 h-3.5" />
-          </button>
         </div>
 
-        {/* Category Filter Chips */}
-        <div className="flex items-center gap-1 mt-2.5">
+        {/* Filter Chips */}
+        <div className="flex items-center gap-1 mt-2">
           {filterTabs.map((tab) => {
             const isActive = activeFilter === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveFilter(tab.id as typeof activeFilter)}
-                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
+                className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition-all ${
                   isActive
-                    ? 'bg-blue-600 text-white font-semibold'
-                    : 'bg-[#162032] text-slate-400 hover:text-slate-200 hover:bg-[#1e2b44]'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-slate-100/80 text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
                 }`}
               >
                 {tab.label}
@@ -128,15 +153,13 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
       {/* Product List */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
         {isLoading ? (
-          <div className="text-center py-8 text-xs text-slate-500">Loading catalog...</div>
+          <div className="text-center py-8 text-xs text-slate-400">Loading catalog...</div>
         ) : filteredProducts.length === 0 ? (
-          <div className="text-center py-8 text-xs text-slate-500">No products found.</div>
+          <div className="text-center py-8 text-xs text-slate-400">No products found.</div>
         ) : (
           filteredProducts.map((product) => {
             const isSelected = selectedProductId === product.id;
             const isBeingPlaced = candidateProduct?.id === product.id;
-            
-            // Count placed pieces for this product
             const placedCount = placedItems.filter(
               (it) => it.product_snapshot.sku === product.sku
             ).length;
@@ -146,61 +169,53 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
               <div
                 key={product.id}
                 onClick={() => onSelectProduct?.(product)}
-                className={`group p-2 rounded-lg cursor-pointer transition-all flex flex-col gap-1.5 border ${
+                className={`group p-2 rounded-xl cursor-pointer transition-all flex flex-col gap-1.5 border ${
                   isBeingPlaced
-                    ? 'bg-cyan-950/50 border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)]'
+                    ? 'bg-blue-50/90 border-blue-500 shadow-sm'
                     : isSelected
-                    ? 'bg-blue-950/40 border-blue-400'
-                    : 'bg-[#131d31]/80 border-slate-800/80 hover:bg-[#18243c] hover:border-slate-700'
+                    ? 'bg-slate-50 border-blue-300'
+                    : 'bg-white/80 border-slate-200/70 hover:bg-white hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  {/* 3D Profile Isometric Thumbnail */}
-                  <div className="bg-[#0b1220] p-1 rounded-md border border-slate-800 flex items-center justify-center shrink-0">
+                  <div className="bg-slate-900 p-1 rounded-lg border border-slate-200 flex items-center justify-center shrink-0">
                     <ProfileThumbnail sku={product.sku} type={product.profile_type} />
                   </div>
 
-                  {/* Product Specs */}
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-bold text-slate-100 truncate">{product.name}</div>
-                    <div className="text-[11px] text-slate-400 leading-tight">
+                    <div className="text-xs font-bold text-slate-900 truncate">{product.name}</div>
+                    <div className="text-[10px] text-slate-500 leading-tight">
                       {product.length_mm.toLocaleString()} mm • {product.weight_per_piece_kg} kg/pc
                     </div>
-                    <div className="text-[10px] text-cyan-400 font-medium mt-0.5">
-                      Stock: <span className="font-semibold">{remainingStock}</span> / {product.stock_qty} pcs
+                    <div className="text-[10px] text-blue-600 font-semibold mt-0.5">
+                      Stock: {remainingStock} / {product.stock_qty} pcs
                     </div>
                   </div>
 
-                  {/* 3D Inspector Button */}
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       onInspectProduct?.(product);
                     }}
                     title="Inspect 3D Geometry"
-                    className="opacity-0 group-hover:opacity-100 p-1.5 rounded bg-slate-800 text-slate-300 hover:text-cyan-400 hover:bg-slate-700 transition-all shrink-0"
+                    className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-all shrink-0"
                   >
                     <Eye className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                {/* Explicit "Add to Truck" Action Button */}
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (isBeingPlaced) {
-                      setCandidateProduct(null);
-                    } else {
-                      setCandidateProduct(product);
-                    }
+                    setCandidateProduct(isBeingPlaced ? null : product);
                   }}
                   disabled={remainingStock <= 0}
-                  className={`w-full py-1 px-2 rounded text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                  className={`w-full py-1 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all ${
                     isBeingPlaced
-                      ? 'bg-cyan-500 text-black shadow-glow-cyan'
+                      ? 'bg-cyan-500 text-white shadow-sm'
                       : remainingStock <= 0
-                      ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                      : 'bg-blue-600/70 hover:bg-blue-600 text-white'
+                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200/80 hover:border-blue-600'
                   }`}
                 >
                   <PlusCircle className="w-3.5 h-3.5" />
@@ -212,11 +227,11 @@ export const ProductCatalogPanel: React.FC<ProductCatalogPanelProps> = ({
         )}
       </div>
 
-      {/* Bottom Action: Add Custom Product */}
-      <div className="p-2.5 border-t border-imj-border bg-imj-panel/90">
+      {/* Bottom Action */}
+      <div className="p-2.5 border-t border-slate-200/70 bg-white/70">
         <button
           onClick={onOpenAddProductModal}
-          className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-2 rounded-md flex items-center justify-center gap-2 shadow-glow-blue transition-colors"
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-glow-blue transition-all"
         >
           <Plus className="w-4 h-4" />
           <span>Add Custom Product</span>
