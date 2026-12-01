@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import {
   ContactShadows,
   Environment,
@@ -15,25 +16,92 @@ interface IndustrialWarehouseEnvironmentProps {
 }
 
 /**
- * Detailed industrial forklift built with RoundedBox and cylinder primitives.
+ * Animated industrial forklift following a closed courtyard spline with spinning wheels,
+ * hydraulic mast lift motion, smooth steering, and blinking safety beacon.
  */
-const IndustrialForklift: React.FC<{
-  position: [number, number, number];
-  rotationY?: number;
+const AnimatedIndustrialForklift: React.FC<{
+  waypoints: [number, number, number][];
+  speed?: number;
+  phaseOffset?: number;
   code: string;
   taskLabel?: string;
   carryingSteel?: boolean;
   showLabel?: boolean;
 }> = ({
-  position,
-  rotationY = 0,
+  waypoints,
+  speed = 0.045,
+  phaseOffset = 0,
   code,
   taskLabel = 'Staging Steel',
   carryingSteel = false,
   showLabel = true,
 }) => {
+  const rootRef = useRef<THREE.Group>(null);
+  const carriageRef = useRef<THREE.Group>(null);
+  const beaconMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const wheelRefs = useRef<(THREE.Group | null)[]>([]);
+
+  const curve = useMemo(() => {
+    const vectors = waypoints.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+    return new THREE.CatmullRomCurve3(vectors, true, 'catmullrom', 0.5);
+  }, [waypoints]);
+
+  const tempPos = useMemo(() => new THREE.Vector3(), []);
+  const tempTangent = useMemo(() => new THREE.Vector3(), []);
+  const prevPos = useMemo(() => new THREE.Vector3(), []);
+  const hasPrevRef = useRef(false);
+  const currentYawRef = useRef(0);
+
+  useFrame((state, delta) => {
+    const t = state.clock.elapsedTime;
+    const u = (t * speed + phaseOffset) % 1;
+
+    curve.getPointAt(u, tempPos);
+    curve.getTangentAt(u, tempTangent);
+
+    if (rootRef.current) {
+      rootRef.current.position.copy(tempPos);
+
+      // Local forward is -X; rotate around Y so -X aligns with path tangent
+      const targetYaw = Math.atan2(tempTangent.z, -tempTangent.x);
+      if (!hasPrevRef.current) {
+        currentYawRef.current = targetYaw;
+        prevPos.copy(tempPos);
+        hasPrevRef.current = true;
+      } else {
+        // Shortest-angle angular lerp for smooth steering
+        let diff = targetYaw - currentYawRef.current;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        currentYawRef.current += diff * Math.min(1, delta * 6);
+      }
+      rootRef.current.rotation.y = currentYawRef.current;
+
+      // Spin wheels proportionally to traveled distance
+      const dist = tempPos.distanceTo(prevPos);
+      prevPos.copy(tempPos);
+      wheelRefs.current.forEach((wheel, idx) => {
+        if (!wheel) return;
+        const radius = idx < 2 ? 0.26 : 0.21;
+        wheel.rotation.z += dist / radius;
+      });
+    }
+
+    // Subtle hydraulic fork lift cycle
+    if (carriageRef.current) {
+      const baseLift = carryingSteel ? 0.26 : 0.04;
+      carriageRef.current.position.y = baseLift + Math.sin(t * 1.4 + phaseOffset * 6) * 0.08;
+    }
+
+    // Blinking amber safety strobe beacon
+    if (beaconMatRef.current) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 7.5 + phaseOffset * 10);
+      beaconMatRef.current.emissiveIntensity = 0.4 + pulse * 1.8;
+    }
+  });
+
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group ref={rootRef}>
       {/* Main Chassis Body */}
       <RoundedBox args={[1.65, 0.52, 1.05]} radius={0.08} smoothness={4} position={[0, 0.44, 0]} castShadow receiveShadow>
         <meshStandardMaterial color="#f59e0b" roughness={0.35} metalness={0.25} />
@@ -67,10 +135,10 @@ const IndustrialForklift: React.FC<{
       <RoundedBox args={[0.98, 0.07, 0.96]} radius={0.025} smoothness={3} position={[0.04, 1.9, 0]} castShadow>
         <meshStandardMaterial color="#1e293b" roughness={0.45} metalness={0.5} />
       </RoundedBox>
-      {/* Amber Roof Beacon */}
+      {/* Animated Amber Strobe Roof Beacon */}
       <mesh position={[0.32, 1.99, 0]}>
         <cylinderGeometry args={[0.06, 0.07, 0.12, 14]} />
-        <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={1.2} roughness={0.2} />
+        <meshStandardMaterial ref={beaconMatRef} color="#fbbf24" emissive="#f59e0b" emissiveIntensity={1.5} roughness={0.2} />
       </mesh>
 
       {/* Hydraulic Mast Rails */}
@@ -86,48 +154,56 @@ const IndustrialForklift: React.FC<{
           <meshStandardMaterial color="#1e293b" roughness={0.35} metalness={0.75} />
         </RoundedBox>
       ))}
-      {/* Fork Carriage & L-Shaped Forks */}
-      <RoundedBox args={[0.08, 0.5, 0.9]} radius={0.02} position={[-1.0, 0.42, 0]} castShadow>
-        <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.7} />
-      </RoundedBox>
-      {[-0.26, 0.26].map((zFork, idx) => (
-        <RoundedBox
-          key={`fork-${idx}`}
-          args={[1.05, 0.04, 0.11]}
-          radius={0.01}
-          position={[-1.52, carryingSteel ? 0.42 : 0.14, zFork]}
-          castShadow
-        >
-          <meshStandardMaterial color="#475569" roughness={0.35} metalness={0.8} />
+
+      {/* Animated Fork Carriage, L-Forks & Optional Steel Bundle */}
+      <group ref={carriageRef} position={[0, carryingSteel ? 0.26 : 0.04, 0]}>
+        <RoundedBox args={[0.08, 0.5, 0.9]} radius={0.02} position={[-1.0, 0.32, 0]} castShadow>
+          <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.7} />
         </RoundedBox>
-      ))}
-
-      {/* Optional Carried Steel Bundle on Pallet */}
-      {carryingSteel && (
-        <group position={[-1.55, 0.56, 0]}>
-          <RoundedBox args={[0.92, 0.1, 1.15]} radius={0.015} position={[0, -0.04, 0]} castShadow>
-            <meshStandardMaterial color="#c28e54" roughness={0.8} />
+        {[-0.26, 0.26].map((zFork, idx) => (
+          <RoundedBox
+            key={`fork-${idx}`}
+            args={[1.05, 0.04, 0.11]}
+            radius={0.01}
+            position={[-1.52, 0.1, zFork]}
+            castShadow
+          >
+            <meshStandardMaterial color="#475569" roughness={0.35} metalness={0.8} />
           </RoundedBox>
-          <RoundedBox args={[0.85, 0.44, 1.12]} radius={0.03} position={[0, 0.24, 0]} castShadow>
-            <meshStandardMaterial color="#475569" roughness={0.3} metalness={0.8} />
-          </RoundedBox>
-          {[-0.3, 0.3].map((zS, i) => (
-            <mesh key={`f-strap-${i}`} position={[0, 0.24, zS]}>
-              <boxGeometry args={[0.87, 0.46, 0.04]} />
-              <meshStandardMaterial color="#eab308" roughness={0.4} />
-            </mesh>
-          ))}
-        </group>
-      )}
+        ))}
 
-      {/* 4 Wheels */}
+        {carryingSteel && (
+          <group position={[-1.55, 0.22, 0]}>
+            <RoundedBox args={[0.92, 0.1, 1.15]} radius={0.015} position={[0, -0.04, 0]} castShadow>
+              <meshStandardMaterial color="#c28e54" roughness={0.8} />
+            </RoundedBox>
+            <RoundedBox args={[0.85, 0.44, 1.12]} radius={0.03} position={[0, 0.24, 0]} castShadow>
+              <meshStandardMaterial color="#475569" roughness={0.3} metalness={0.8} />
+            </RoundedBox>
+            {[-0.3, 0.3].map((zS, i) => (
+              <mesh key={`f-strap-${i}`} position={[0, 0.24, zS]}>
+                <boxGeometry args={[0.87, 0.46, 0.04]} />
+                <meshStandardMaterial color="#eab308" roughness={0.4} />
+              </mesh>
+            ))}
+          </group>
+        )}
+      </group>
+
+      {/* 4 Animated Wheels */}
       {[
         [-0.56, 0.26, -0.56, 0.26],
         [-0.56, 0.26, 0.56, 0.26],
         [0.58, 0.21, -0.5, 0.21],
         [0.58, 0.21, 0.5, 0.21],
       ].map(([wx, wy, wz, wr], idx) => (
-        <group key={`fw-${idx}`} position={[wx, wy, wz]}>
+        <group
+          key={`fw-${idx}`}
+          ref={(el) => {
+            wheelRefs.current[idx] = el;
+          }}
+          position={[wx, wy, wz]}
+        >
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
             <cylinderGeometry args={[wr, wr, 0.2, 20]} />
             <meshStandardMaterial color="#1e293b" roughness={0.85} />
@@ -136,14 +212,19 @@ const IndustrialForklift: React.FC<{
             <cylinderGeometry args={[wr * 0.52, wr * 0.52, 0.21, 14]} />
             <meshStandardMaterial color="#cbd5e1" roughness={0.25} metalness={0.8} />
           </mesh>
+          {/* Visual spoke bar so wheel rotation is clearly visible */}
+          <mesh>
+            <boxGeometry args={[wr * 0.9, 0.04, 0.22]} />
+            <meshStandardMaterial color="#475569" roughness={0.4} />
+          </mesh>
         </group>
       ))}
 
-      {/* WareTrack-style Floating 3D Status Pill */}
+      {/* Live Active Telemetry Badge */}
       {showLabel && (
-        <Html position={[0, 2.55, 0]} center distanceFactor={18} zIndexRange={[10, 0]}>
-          <div className="pointer-events-none select-none flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 text-white text-[10px] font-semibold shadow-lg border border-blue-400/50 whitespace-nowrap backdrop-blur-md">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+        <Html position={[0, 2.45, 0]} center zIndexRange={[10, 0]}>
+          <div className="pointer-events-none select-none flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900/90 text-white text-[10px] font-semibold shadow-md border border-blue-400/50 whitespace-nowrap backdrop-blur-md">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span className="font-mono text-sky-300">{code}</span>
             <span className="text-slate-300">• {taskLabel}</span>
           </div>
@@ -154,43 +235,102 @@ const IndustrialForklift: React.FC<{
 };
 
 /**
- * Blue 3D Location Pin hovering cleanly over staging steel pallets (WareTrack motif).
+ * Blue 3D Location Pin hovering smoothly over staging steel pallets.
  */
 const StagingLocationPin: React.FC<{
   position: [number, number, number];
   label: string;
   showLabel?: boolean;
-}> = ({ position, label, showLabel = true }) => (
-  <group position={position}>
-    {/* Ground Soft Ring */}
-    <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.42, 0.56, 32]} />
-      <meshBasicMaterial color="#2563eb" transparent opacity={0.45} side={THREE.DoubleSide} />
-    </mesh>
-    {/* Pin Head & Cone Tail */}
-    <group position={[0, 1.55, 0]}>
-      <mesh position={[0, 0.22, 0]} castShadow>
-        <sphereGeometry args={[0.26, 20, 20]} />
-        <meshStandardMaterial color="#2563eb" roughness={0.25} metalness={0.2} />
+}> = ({ position, label, showLabel = true }) => {
+  const pinBodyRef = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    if (pinBodyRef.current) {
+      pinBodyRef.current.position.y = 1.55 + Math.sin(state.clock.elapsedTime * 2.2 + position[0]) * 0.08;
+    }
+  });
+
+  return (
+    <group position={position}>
+      {/* Ground Soft Ring */}
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.42, 0.56, 32]} />
+        <meshBasicMaterial color="#2563eb" transparent opacity={0.45} side={THREE.DoubleSide} />
       </mesh>
-      <mesh position={[0, 0.22, 0.16]}>
-        <sphereGeometry args={[0.1, 14, 14]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.2} />
-      </mesh>
-      <mesh position={[0, -0.05, 0]} rotation={[Math.PI, 0, 0]} castShadow>
-        <coneGeometry args={[0.19, 0.42, 20]} />
-        <meshStandardMaterial color="#2563eb" roughness={0.25} metalness={0.2} />
-      </mesh>
+      {/* Animated Floating Pin Head & Cone Tail */}
+      <group ref={pinBodyRef} position={[0, 1.55, 0]}>
+        <mesh position={[0, 0.22, 0]} castShadow>
+          <sphereGeometry args={[0.26, 20, 20]} />
+          <meshStandardMaterial color="#2563eb" roughness={0.25} metalness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.22, 0.16]}>
+          <sphereGeometry args={[0.1, 14, 14]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.2} />
+        </mesh>
+        <mesh position={[0, -0.05, 0]} rotation={[Math.PI, 0, 0]} castShadow>
+          <coneGeometry args={[0.19, 0.42, 20]} />
+          <meshStandardMaterial color="#2563eb" roughness={0.25} metalness={0.2} />
+        </mesh>
+      </group>
+      {showLabel && (
+        <Html position={[0, 2.25, 0]} center distanceFactor={20} zIndexRange={[10, 0]}>
+          <div className="pointer-events-none select-none px-2 py-0.5 rounded-md bg-white/95 text-slate-800 text-[10px] font-bold shadow-md border border-blue-200 whitespace-nowrap">
+            {label}
+          </div>
+        </Html>
+      )}
     </group>
-    {showLabel && (
-      <Html position={[0, 2.2, 0]} center distanceFactor={20} zIndexRange={[10, 0]}>
-        <div className="pointer-events-none select-none px-2 py-0.5 rounded-md bg-white/95 text-slate-800 text-[10px] font-bold shadow-md border border-blue-200 whitespace-nowrap">
-          {label}
-        </div>
-      </Html>
-    )}
-  </group>
-);
+  );
+};
+
+/**
+ * Animated overhead gantry crane bridge and trolley traversing the steel yard.
+ */
+const AnimatedGantryBridge: React.FC = () => {
+  const bridgeRef = useRef<THREE.Group>(null);
+  const trolleyRef = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    if (bridgeRef.current) {
+      bridgeRef.current.position.x = 1.5 + Math.sin(t * 0.18) * 3.8;
+    }
+    if (trolleyRef.current) {
+      trolleyRef.current.position.z = 1.4 + Math.sin(t * 0.3) * 2.2;
+    }
+  });
+
+  return (
+    <group ref={bridgeRef} position={[1.5, 0.45, -1.75]}>
+      <RoundedBox args={[0.42, 0.85, 16.8]} radius={0.05} position={[-0.38, 0, 0]} castShadow>
+        <meshStandardMaterial color="#f59e0b" roughness={0.35} metalness={0.35} />
+      </RoundedBox>
+      <RoundedBox args={[0.42, 0.85, 16.8]} radius={0.05} position={[0.38, 0, 0]} castShadow>
+        <meshStandardMaterial color="#f59e0b" roughness={0.35} metalness={0.35} />
+      </RoundedBox>
+      <group ref={trolleyRef} position={[0, 0, 1.4]}>
+        <RoundedBox args={[1.35, 0.4, 1.4]} radius={0.06} position={[0, 0.55, 0]} castShadow>
+          <meshStandardMaterial color="#2563eb" roughness={0.35} metalness={0.6} />
+        </RoundedBox>
+        {[-0.16, 0.16].map((xR, i) => (
+          <mesh key={`cr-rope-${i}`} position={[xR, -1.4, 0]}>
+            <cylinderGeometry args={[0.015, 0.015, 3.6, 8]} />
+            <meshStandardMaterial color="#475569" roughness={0.3} metalness={0.9} />
+          </mesh>
+        ))}
+        <group position={[0, -3.2, 0]}>
+          <RoundedBox args={[0.42, 0.42, 0.36]} radius={0.05} castShadow>
+            <meshStandardMaterial color="#f59e0b" roughness={0.35} />
+          </RoundedBox>
+          <mesh position={[0, -0.34, 0]} castShadow>
+            <torusGeometry args={[0.16, 0.045, 10, 20, Math.PI * 1.35]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.3} metalness={0.85} />
+          </mesh>
+        </group>
+      </group>
+    </group>
+  );
+};
 
 /**
  * Palletized Steel Bundle Stack placed in the yard staging area.
@@ -233,6 +373,28 @@ export const IndustrialWarehouseEnvironment: React.FC<IndustrialWarehouseEnviron
 
   const dockBays = useMemo(() => [-13.5, -4.5, 4.5, 13.5], []);
   const fencePosts = useMemo(() => Array.from({ length: 19 }, (_, i) => -27 + i * 3), []);
+
+  const fl10Path = useMemo<[number, number, number][]>(
+    () => [
+      [-10.4, 0, -9.8],
+      [-4.5, 0, -10.5],
+      [-1.9, 0, -7.2],
+      [-3.2, 0, -4.0],
+      [-9.2, 0, -4.2],
+      [-10.8, 0, -7.2],
+    ],
+    []
+  );
+
+  const fl11Path = useMemo<[number, number, number][]>(
+    () => [
+      [-1.5, 0, -10.4],
+      [6.2, 0, -10.6],
+      [6.4, 0, -9.2],
+      [-1.2, 0, -9.2],
+    ],
+    []
+  );
 
   if (!enabled) return null;
 
@@ -492,56 +654,31 @@ export const IndustrialWarehouseEnvironment: React.FC<IndustrialWarehouseEnviron
           <meshStandardMaterial color="#334155" roughness={0.45} metalness={0.7} />
         </RoundedBox>
 
-        {/* Double-Girder Yellow Overhead Bridge */}
-        <group position={[1.5, 0.45, -1.75]}>
-          <RoundedBox args={[0.42, 0.85, 16.8]} radius={0.05} position={[-0.38, 0, 0]} castShadow>
-            <meshStandardMaterial color="#f59e0b" roughness={0.35} metalness={0.35} />
-          </RoundedBox>
-          <RoundedBox args={[0.42, 0.85, 16.8]} radius={0.05} position={[0.38, 0, 0]} castShadow>
-            <meshStandardMaterial color="#f59e0b" roughness={0.35} metalness={0.35} />
-          </RoundedBox>
-          {/* Blue Electric Hoist Trolley */}
-          <RoundedBox args={[1.35, 0.4, 1.4]} radius={0.06} position={[0, 0.55, 1.8]} castShadow>
-            <meshStandardMaterial color="#2563eb" roughness={0.35} metalness={0.6} />
-          </RoundedBox>
-          {/* Wire Ropes & Forged Hook Block */}
-          {[-0.16, 0.16].map((xR, i) => (
-            <mesh key={`cr-rope-${i}`} position={[xR, -1.4, 1.8]}>
-              <cylinderGeometry args={[0.015, 0.015, 3.6, 8]} />
-              <meshStandardMaterial color="#475569" roughness={0.3} metalness={0.9} />
-            </mesh>
-          ))}
-          <group position={[0, -3.2, 1.8]}>
-            <RoundedBox args={[0.42, 0.42, 0.36]} radius={0.05} castShadow>
-              <meshStandardMaterial color="#f59e0b" roughness={0.35} />
-            </RoundedBox>
-            <mesh position={[0, -0.34, 0]} castShadow>
-              <torusGeometry args={[0.16, 0.045, 10, 20, Math.PI * 1.35]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.3} metalness={0.85} />
-            </mesh>
-          </group>
-        </group>
+        {/* Animated Double-Girder Yellow Overhead Bridge & Electric Hoist */}
+        <AnimatedGantryBridge />
       </group>
 
-      {/* 8. Yard Staging Steel Stacks, Forklifts & Interactive Pin Markers */}
+      {/* 8. Yard Staging Steel Stacks, Live Moving Forklifts & Interactive Pin Markers */}
       <group position={[0, -0.88, 0]}>
-        {/* Active Yellow Forklift Staging Steel near Truck */}
-        <IndustrialForklift
-          position={[-9.5, 0, -5.8]}
-          rotationY={Math.PI * 0.18}
+        {/* Live Forklift FL-10 Hauling Steel Bundle Between Dock Bay 01/02 & Truck Apron */}
+        <AnimatedIndustrialForklift
+          waypoints={fl10Path}
+          speed={0.042}
+          phaseOffset={0}
           code="FL-10"
-          taskLabel="Staging Steel"
+          taskLabel="Hauling Steel"
           carryingSteel={true}
           showLabel={showLabels}
         />
 
-        {/* Second Forklift near Charging / Bay 04 */}
-        <IndustrialForklift
-          position={[11.2, 0, -6.5]}
-          rotationY={-Math.PI * 0.72}
+        {/* Live Forklift FL-11 Patrolling Right Warehouse Bay & Staging Corridor */}
+        <AnimatedIndustrialForklift
+          waypoints={fl11Path}
+          speed={0.036}
+          phaseOffset={0.18}
           code="FL-11"
-          taskLabel="Ready Bay 03"
-          carryingSteel={false}
+          taskLabel="Bay 03 Shuttle"
+          carryingSteel={true}
           showLabel={showLabels}
         />
 
