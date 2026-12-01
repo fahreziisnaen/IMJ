@@ -1,4 +1,4 @@
-# Python
+# Python & Backend
 __pycache__/
 *.py[cod]
 *$py.class
@@ -6,7 +6,15 @@ __pycache__/
 .Python
 backend/.venv/
 .venv/
+venv/
 env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
 build/
 develop-eggs/
 dist/
@@ -22,29 +30,55 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-*.db
-*.sqlite3
 
-# Node / Frontend
+# Databases & Runtime Logs
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# Node / Frontend / Vite
 node_modules/
 frontend/node_modules/
 frontend/dist/
+frontend/.vite/
+.vite/
 .npm
 .eslintcache
 .stylelintcache
 *.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
 
-# Environment variables
+# Environment Variables & Secrets
 .env
+.env.*
 backend/.env
 frontend/.env
 !.env.example
 
-# IDE / OS
+# Temporary Design Crops, Verification Screenshots, Sample Outputs & Starter Archives
+design/
+*.zip
+3d truck.jpg
+Load Optimization.jpg
+jenis besi.jpg
+side view.jpg
+top view.jpg
+truck master management.jpg
+target hasil aplikasi.png
+
+# IDE / OS / Temp
 .vscode/
 .idea/
 *.swp
 *.swo
+*.tmp
+*.bak
 .DS_Store
 Thumbs.db
-
+desktop.ini
